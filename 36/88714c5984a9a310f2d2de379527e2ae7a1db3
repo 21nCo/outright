@@ -1,0 +1,21 @@
+tests/ui-fixture-budget.mjs
+  s_590a9d93764827::t_f0517470503389 9-11,13,27,35
+tests/ui-races.test.mjs
+  s_590a9d93764827::t_0a3679b9244a47 709,714
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3688714c5984a9a310f2d2de379527e2ae7a1db3",
+  "prompts": {},
+  "sessions": {
+    "s_590a9d93764827": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a914880d-ac48-4f61-9f26-ca15b367eb91",
+        "model": "unknown"
+      },
+      "human_author": "Aravind Samala <samalaaravind02@gmail.com>"
+    }
+  }
+}
