@@ -1,0 +1,53 @@
+src/components/FilesPane.jsx
+  s_d59f38be1bef1d::t_714ba43b68a42d 6,32-35,37,398-402
+src/lib/file-editor.js
+  s_d59f38be1bef1d::t_a5dd10d96814e4 50,63-97,101-103,118,131,133,137-138,140,143-146,184,186-190
+src/styles.css
+  s_d59f38be1bef1d::t_d5f85738691def 539-547
+tests/file-editor.test.mjs
+  s_d59f38be1bef1d::t_0b775d305b5e02 3-4,94-95,116-187
+README.md
+  s_590a9d93764827::t_e68395c1179d3e 81,83
+server/file-browser.mjs
+  s_590a9d93764827::t_fed07f89872197 2-3,110-112,347-351,388,396-399,401-404,407-408,414-415,667-680
+server/file-browser.test.mjs
+  s_590a9d93764827::t_35d29ff8705b69 1695-1717
+server/outright-runtime.test.mjs
+  s_590a9d93764827::t_c1426f8864ba43 4007-4010
+server/worktree-checkpoints.test.mjs
+  s_590a9d93764827::t_e030b2bcbeeb82 270-275,284
+src/components/FileEditor.jsx
+  s_590a9d93764827::t_4fbe9c93b4b7a9 2,4-5,10,15-28,30,32,50-51,53-54,59-60,73-75,79,83,87,92-162,166,168-169,171-173,175,178-179,181-191,193,195-205,208-221,225,234,243,246-247,250-252,255-263,266,268-269,284,287,323-327,338,382-403
+src/components/FilePreview.jsx
+  s_590a9d93764827::t_8c331e8f43bdb6 4-5,72-74,76,79,102-107,112-114,131,137,166
+src/lib/file-tree.js
+  s_590a9d93764827::t_8db4800d0c66f6 142-144
+tests/file-preview.test.mjs
+  s_590a9d93764827::t_0813794da4c634 322,327-328
+tests/ui-races.jsx
+  s_590a9d93764827::t_d7aed147894096 9754-9757,9760-9769,9777,9782,9790-9792,9846-9915,9936-9956,11973
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "bed6f72f628a5defcc57183a48a7e0bc3849c2d0",
+  "prompts": {},
+  "sessions": {
+    "s_590a9d93764827": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a914880d-ac48-4f61-9f26-ca15b367eb91",
+        "model": "unknown"
+      },
+      "human_author": "Aravind Samala <samalaaravind02@gmail.com>"
+    },
+    "s_d59f38be1bef1d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8400d425-984d-44aa-bfef-1b1b0aa352e7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Aravind Samala <samalaaravind02@gmail.com>"
+    }
+  }
+}
