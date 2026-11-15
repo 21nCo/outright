@@ -1,0 +1,49 @@
+README.md
+  s_116413a7bbdff3::t_57dadfc5ab172c 73,77-84,132
+scripts/run-tests.mjs
+  s_116413a7bbdff3::t_9a49956ea5db87 27
+server/file-browser.mjs
+  s_116413a7bbdff3::t_3e8a341b1fe8be 3,9-10,18-19,110-111,330,335-415,420,473-474,1143-1182
+server/file-browser.test.mjs
+  s_116413a7bbdff3::t_f3231ea5c994b8 3,1637-1800
+server/outright-runtime.mjs
+  s_116413a7bbdff3::t_03f7f44eade3ee 14,1198-1202,1207-1228,1420-1437
+server/outright-runtime.test.mjs
+  s_116413a7bbdff3::t_d6b14d54260fd6 20,3914-3967
+server/worktree-checkpoints.mjs
+  s_116413a7bbdff3::t_c4d42110eafcd0 180-181,229
+src/components/FileEditor.jsx
+  s_116413a7bbdff3::t_f455c6392bcd76 1-271
+src/components/FilePreview.jsx
+  s_116413a7bbdff3::t_945a32cf7c774d 1-2,4-5,53,97-109,128-130,152,155-158
+src/components/FilesPane.jsx
+  s_116413a7bbdff3::t_c82054d6c40251 6,30-33,394-396,403
+src/lib/file-editor.js
+  s_116413a7bbdff3::t_1c7a1fd8228bee 1-187
+src/styles.css
+  s_116413a7bbdff3::t_f59153063d9aae 521-538
+tests/file-editor.test.mjs
+  s_116413a7bbdff3::t_50e041f5018200 1-113
+tests/ui-races.jsx
+  s_116413a7bbdff3::t_592d4c7f41a720 9741-9856,11864
+tests/ui-fixture-budget.mjs
+  s_116413a7bbdff3::t_ea02a551fb4549 9-10,13
+tests/ui-races.test.mjs
+  s_116413a7bbdff3::t_6ae958d9d40e92 709,714,1131
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c655ce8ce8b846fdbfaf1df90d52cfe61fdb31a5",
+  "prompts": {},
+  "sessions": {
+    "s_116413a7bbdff3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e2c5a0df-cb5d-4708-a383-5279b0987af9",
+        "model": "unknown"
+      },
+      "human_author": "Aravind Samala <samalaaravind02@gmail.com>"
+    }
+  }
+}
