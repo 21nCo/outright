@@ -1,0 +1,21 @@
+tests/ui-races.jsx
+  s_c52b938d85c68f::t_2ecac42e391eb2 10067-10076,10090-10108,10165-10197,10201,10223-10240
+src/components/FileEditor.jsx
+  s_c52b938d85c68f::t_50c3c6f1066d1b 12-13,65-70,94,96-98,105-108,110,114,116-117,122-128,130,148-150,158,182,185,194,202-203,242-243,253,261,266-268,272,275,278-282,286,292,299-300,306-310,320,378,386,439
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "40b476aeeb62651de9b8057b810236f1b9ede4f1",
+  "prompts": {},
+  "sessions": {
+    "s_c52b938d85c68f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a660cdd7-076d-46fb-b8d0-907faaacf254",
+        "model": "unknown"
+      },
+      "human_author": "Aravind Samala <samalaaravind02@gmail.com>"
+    }
+  }
+}
