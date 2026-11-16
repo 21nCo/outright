@@ -1,0 +1,35 @@
+src/components/FilePreview.jsx
+  s_3ed3fc90ca0697::t_07dda791f01454 5,53,68,114,122
+src/components/FilesPane.jsx
+  s_3ed3fc90ca0697::t_07836cb823aa53 6-7,32,36,399-400,408
+src/styles.css
+  s_3ed3fc90ca0697::t_63e6fe0b6372c5 322-323
+tests/file-editor.test.mjs
+  s_3ed3fc90ca0697::t_25c77268eb0e8f 4,52,63,66-97,99-101
+tests/ui-races.jsx
+  s_3ed3fc90ca0697::t_505ea5d670dedb 6,17,9983-9986,10080-10094,10127-10128,10130-10132,10134-10155,10230-10242,10291,10304-10327
+README.md
+  s_3ed3fc90ca0697::t_0ac98cfd3a7994 83
+src/App.jsx
+  s_3ed3fc90ca0697::t_515f46e0ddb46d 26,2274-2280
+src/components/FileEditor.jsx
+  s_3ed3fc90ca0697::t_ec7d3d1d4aa724 4-5,65-71,97-98,102,123,129,152,154,162,198,206,257,282-283,286,293,322,324,381-382,390,468,492,496,558-588
+src/lib/file-editor.js
+  s_3ed3fc90ca0697::t_268eafba293317 107-108,114-124,127,135,137-138,141-142,144,146-148,152-172,174,180,215-216,218,221
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c29f4deb1999eae2e4a1459133e7ea301a26ee24",
+  "prompts": {},
+  "sessions": {
+    "s_3ed3fc90ca0697": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "80d02681-6cfa-42c5-b0d6-c471382ddf57",
+        "model": "unknown"
+      },
+      "human_author": "Aravind Samala <samalaaravind02@gmail.com>"
+    }
+  }
+}
