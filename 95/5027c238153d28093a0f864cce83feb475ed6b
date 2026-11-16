@@ -1,0 +1,25 @@
+README.md
+  s_d8255fdd6c4b91::t_2f1fa54723e3a0 81
+server/file-browser.mjs
+  s_d8255fdd6c4b91::t_f15eaaf0d27af2 354-361,383,400,404-407,409,417-420,431-432,435,1206-1221
+server/file-browser.test.mjs
+  s_d8255fdd6c4b91::t_ef98bff80ce05a 1718-1767
+tests/file-editor.test.mjs
+  s_d8255fdd6c4b91::t_ab6dce85977a3c 124
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "955027c238153d28093a0f864cce83feb475ed6b",
+  "prompts": {},
+  "sessions": {
+    "s_d8255fdd6c4b91": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8d3e6fd4-ae48-4910-a474-daf888e9047c",
+        "model": "unknown"
+      },
+      "human_author": "Aravind Samala <samalaaravind02@gmail.com>"
+    }
+  }
+}
