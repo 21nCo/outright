@@ -1,0 +1,31 @@
+README.md
+  s_8a00eab1b2e346::t_832a474af4a3a5 81
+server/file-browser.mjs
+  s_8a00eab1b2e346::t_8a88c6d4e2bf3a 2,356-358,406,410,1208-1219,1222
+server/file-browser.test.mjs
+  s_8a00eab1b2e346::t_e397c4819f17bd 1756-1778
+src/components/FileEditor.jsx
+  s_8a00eab1b2e346::t_d04975b48b5a1b 76-80,107-108,110,163-164,176,205-211,218,225-237,247-248,295-299,302,305,331-332,363-364,379,391
+src/lib/file-editor.js
+  s_8a00eab1b2e346::t_45d384c0016f2b 64-66
+tests/file-editor.test.mjs
+  s_8a00eab1b2e346::t_1bc38d0d79e51b 125-129
+tests/ui-races.jsx
+  s_8a00eab1b2e346::t_c3f788698230a5 9991-9993,10023-10024,10161-10233
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "20167c9cc1d734c8692e8a6697dec92d6d22d94f",
+  "prompts": {},
+  "sessions": {
+    "s_8a00eab1b2e346": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0bb7d539-2d4c-483e-80bd-7fc80cdc03d5",
+        "model": "unknown"
+      },
+      "human_author": "Aravind Samala <samalaaravind02@gmail.com>"
+    }
+  }
+}
