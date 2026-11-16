@@ -1,0 +1,41 @@
+README.md
+  s_98bb0b87b11fe4::t_eed80e1667f48b 83
+src/App.jsx
+  s_98bb0b87b11fe4::t_7703c318cb9707 515-517,965,2269-2270
+src/components/FileEditor.jsx
+  s_98bb0b87b11fe4::t_5bb03a085004b2 4-5,42,44-48,107-108,112-118,122,124-127,129-137,212-214,216,267-273,312-313,391-393,540,547,570,584,598,602-606
+src/components/FilePreview.jsx
+  s_1085eb45f2118a::t_afdc1bcdf83acb 5,117-119
+src/components/FilesPane.jsx
+  s_1085eb45f2118a::t_82f08d9b298aa0 36-37,399-401
+src/lib/file-editor.js
+  s_1085eb45f2118a::t_931f8f8b0b1faf 13-16,110-113,116-124,126-132,134-135,138-166,168-172,178-181,186-192,195-196,198-200,221-223,231-233,257-259,263-269,284-289
+tests/file-editor.test.mjs
+  s_1085eb45f2118a::t_0fa56ffb1da02f 3,72-75,77-78,84,97,103-105,219-272
+tests/ui-races.jsx
+  s_1085eb45f2118a::t_64a8a48d26e391 9985,9989-9990,10020-10021,10111-10136,10322-10380,10417-10442
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0e0dab90ee2aeb8e0687d5371753d5115b66e6a3",
+  "prompts": {},
+  "sessions": {
+    "s_1085eb45f2118a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b17a2e82-62a3-44cc-a655-f714a57dc88e",
+        "model": "unknown"
+      },
+      "human_author": "Aravind Samala <samalaaravind02@gmail.com>"
+    },
+    "s_98bb0b87b11fe4": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3109e377-7f52-4a92-b79e-71baea6c979f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Aravind Samala <samalaaravind02@gmail.com>"
+    }
+  }
+}
