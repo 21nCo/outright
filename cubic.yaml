@@ -73,13 +73,12 @@ reviews:
       - '.github/**/bun.lockb'
       - '.github/**/Cargo.lock'
       - '.github/**/composer.lock'
-      # Test fixture data (*.fixture.json, *.symbols.json, recorded streams, mail, text). Code,
-      # other JSON (package.json, *.config.json), YAML, READMEs and hidden files inside
-      # fixture folders stay reviewed, as do *.test.* and *.spec.* files.
+      # Test fixture data (*.fixture.json, *.symbols.json, mail, text). Code, other JSON
+      # (package.json, *.config.json), YAML, READMEs, hidden files and the hand-written .sse
+      # stream vectors inside fixture folders stay reviewed, as do *.test.* and *.spec.* files.
       - '**/fixtures/**/*.fixture.json'
       - '**/fixtures/**/*.symbols.json'
       - '**/fixtures/**/*.jsonl'
-      - '**/fixtures/**/*.sse'
       - '**/fixtures/**/*.html'
       - '**/fixtures/**/*.eml'
       - '**/fixtures/**/*.txt'
@@ -87,7 +86,6 @@ reviews:
       - '**/__fixtures__/**/*.fixture.json'
       - '**/__fixtures__/**/*.symbols.json'
       - '**/__fixtures__/**/*.jsonl'
-      - '**/__fixtures__/**/*.sse'
       - '**/__fixtures__/**/*.html'
       - '**/__fixtures__/**/*.eml'
       - '**/__fixtures__/**/*.txt'
