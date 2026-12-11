@@ -1,0 +1,19 @@
+README.md
+  s_d32004784e2f7a::t_900d74163b3eed 22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "24f6c0e0290f54cc536aaac313580cdeb9230f9c",
+  "prompts": {},
+  "sessions": {
+    "s_d32004784e2f7a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b9e23d73-b422-4cd2-8729-cc166754ea2c",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "Sadhana <thysadhana@gmail.com>"
+    }
+  }
+}
