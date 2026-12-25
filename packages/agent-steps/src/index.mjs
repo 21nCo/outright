@@ -6,6 +6,11 @@ export * from "./contract.mjs";
 export { claudeAdapter } from "./claude.mjs";
 export { codexAdapter } from "./codex.mjs";
 
+// Outright's own direct-provider settings. The adapter that reads them lives
+// in the app, but they are removed from every environment built here, so a
+// registry without that adapter never hands them to a harness.
+const OUTRIGHT_DIRECT_PROVIDER_VARIABLES = Object.freeze(["OUTRIGHT_ANTHROPIC_API_KEY", "OUTRIGHT_ANTHROPIC_BASE_URL"]);
+
 // An added account's login is the one in its home: every inherited
 // credential source (accounts.isCredential) is removed.
 export function withAccountHome(environment, { homeVariable, isCredential }, homePath) {
@@ -56,7 +61,7 @@ export function createExecutionAdapterRegistry(adapters) {
   // the adapter that declares them. A harness keeps its CLI's own authority,
   // including any credentials the user configured for that CLI.
   const DIRECT_PROVIDER_VARIABLES = Object.freeze(EXECUTION_ADAPTERS.flatMap((adapter) => adapter.environment));
-  const directProviderVariables = new Set(DIRECT_PROVIDER_VARIABLES);
+  const directProviderVariables = new Set([...OUTRIGHT_DIRECT_PROVIDER_VARIABLES, ...DIRECT_PROVIDER_VARIABLES]);
 
   // The base environment for any subprocess that is not a direct-provider run.
   // Windows names are case-insensitive.

@@ -1,4 +1,4 @@
-import { ADAPTER_CONTRACT_VERSION, defineAdapter, parseSemanticVersion } from "./contract.mjs";
+import { ADAPTER_CONTRACT_VERSION, configurationError, defineAdapter, parseSemanticVersion } from "./contract.mjs";
 
 // `codex login status` prints one line, read from the environment and
 // CODEX_HOME (codex-rs/cli/src/login.rs in 0.162.1). An API-key login
@@ -80,6 +80,7 @@ export const codexAdapter = defineAdapter({
       else options.push("-c", `sandbox_mode=${JSON.stringify(sandbox)}`);
       return { executable: "codex", args: ["exec", "resume", "--json", ...options, "--", sessionId, run.prompt], display: "codex exec resume --json …" };
     }
+    if (typeof worktreePath !== "string" || !worktreePath) throw configurationError("Codex needs a worktree path to start a session", "PROVIDER_CONFIGURATION_INVALID", 400);
     return { executable: "codex", args: ["exec", "--json", "-C", worktreePath, "--sandbox", sandbox, ...options, "--", run.prompt], display: `codex exec --json --sandbox ${sandbox} …` };
   },
   normalize(raw) {

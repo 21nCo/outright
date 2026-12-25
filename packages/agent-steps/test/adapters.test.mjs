@@ -25,6 +25,7 @@ import {
   validateExecutionConfiguration,
   versionCompatibility,
   withAccountHome,
+  withoutDirectProviderCredentials,
 } from "@outright/agent-steps";
 import * as contractExports from "@outright/agent-steps/contract";
 import { claudeAdapter as claudeSubpathAdapter } from "@outright/agent-steps/claude";
@@ -39,11 +40,14 @@ const fixtureRun = {
 };
 
 test("@outright/agent-steps is standalone and exports codex and claude harness adapters", () => {
-  const sourceFiles = readdirSync(srcDir).filter((name) => name.endsWith(".mjs"));
+  const sourceFiles = readdirSync(srcDir, { recursive: true }).filter((name) => /\.(mjs|cjs|js)$/.test(name));
   assert.ok(sourceFiles.length >= 4);
   for (const name of sourceFiles) {
     const source = readFileSync(path.join(srcDir, name), "utf8");
     assert.doesNotMatch(source, /\bfrom\s+["'][^"']*server\//, `${name} must not import from server/`);
+    // These modules run inside the server process, so they follow the rule
+    // server/child-process.test.mjs enforces there: none starts a process.
+    assert.doesNotMatch(source, /child_process|node-pty|process\.binding\(|\bspawn_sync\b|\bspawnExecution\b/, `${name} must not start processes`);
   }
 
   assert.equal(ADAPTER_CONTRACT_VERSION, 1);
@@ -115,6 +119,38 @@ test("builds codex and claude launches for fresh and resumed fixture runs", () =
     () => buildExecutionLaunch({ worktreePath, run: { provider: "codex", ...fixtureRun }, sessionId: "--bad" }),
     { code: "PROVIDER_SESSION_INVALID", statusCode: 400 },
   );
+});
+
+test("a fresh codex launch without a worktree path is rejected", () => {
+  const run = { provider: "codex", ...fixtureRun };
+  for (const input of [{ run }, { run, worktreePath: "" }, { run, worktreePath: null }, { run, conversation: {} }, { run, conversation: { worktreePath: "" } }]) {
+    assert.throws(() => buildExecutionLaunch(input), { code: "PROVIDER_CONFIGURATION_INVALID", statusCode: 400 });
+  }
+  // Neither of these puts a worktree path in its argv.
+  assert.equal(buildExecutionLaunch({ run, sessionId: "fixture-session" }).args.includes(undefined), false);
+  assert.equal(buildExecutionLaunch({ run: { ...run, provider: "claude" } }).args.includes(undefined), false);
+});
+
+test("harness environments never carry Outright's direct-provider settings", () => {
+  const kept = { PATH: "/usr/bin", ANTHROPIC_API_KEY: "fixture-harness-key", OUTRIGHT_FIXTURE_KEPT: "kept" };
+  const inherited = {
+    ...kept,
+    OUTRIGHT_ANTHROPIC_API_KEY: "fixture-direct-key",
+    outright_anthropic_api_key: "fixture-direct-key",
+    Outright_Anthropic_Api_Key: "fixture-direct-key",
+    OUTRIGHT_ANTHROPIC_BASE_URL: "https://direct.example",
+    outright_anthropic_base_url: "https://direct.example",
+  };
+  const custom = createExecutionAdapterRegistry([codexAdapter]);
+  assert.deepEqual(withoutDirectProviderCredentials(inherited), kept);
+  assert.deepEqual(custom.withoutDirectProviderCredentials(inherited), kept);
+  assert.deepEqual(custom.buildExecutionEnvironment("codex", inherited), kept);
+  for (const { id, accounts } of EXECUTION_ADAPTERS) {
+    assert.deepEqual(buildExecutionEnvironment(id, inherited), kept, id);
+    const scoped = buildExecutionEnvironment(id, inherited, inherited, { homePath: "/accounts/fixture" });
+    assert.equal(scoped[accounts.homeVariable], "/accounts/fixture");
+    assert.deepEqual(Object.keys(scoped).filter((name) => /^outright_anthropic_/i.test(name)), [], id);
+  }
 });
 
 test("filters harness account environments and composes custom registries with direct providers", () => {
