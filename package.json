@@ -2,6 +2,9 @@
   "name": "outright",
   "version": "0.0.1",
   "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
   "engines": {
     "node": ">=22.13.0"
   },
@@ -22,6 +25,7 @@
   "dependencies": {
     "@base-ui/react": "^1.8.0",
     "@fontsource-variable/dm-sans": "^5.3.0",
+    "@outright/agent-steps": "0.1.0",
     "@phosphor-icons/react": "^2.1.10",
     "@superfunctions/observability": "^0.0.1",
     "@tailwindcss/vite": "^4.3.3",

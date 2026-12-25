@@ -1,0 +1,215 @@
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+import {
+  ADAPTER_CONTRACT_VERSION,
+  buildExecutionEnvironment,
+  buildExecutionLaunch,
+  claudeAdapter,
+  codexAdapter,
+  createExecutionAdapterRegistry,
+  defineAdapter,
+  describeAdapter,
+  DIRECT_PROVIDER_VARIABLES,
+  EXECUTION_ADAPTER_IDS,
+  EXECUTION_ADAPTERS,
+  findExecutionAdapter,
+  isModelName,
+  isProviderSessionId,
+  modelMatches,
+  NORMALIZED_EVENT_TYPES,
+  requestedModel,
+  requireExecutionAdapter,
+  validateExecutionConfiguration,
+  versionCompatibility,
+  withAccountHome,
+} from "@outright/agent-steps";
+import * as contractExports from "@outright/agent-steps/contract";
+import { claudeAdapter as claudeSubpathAdapter } from "@outright/agent-steps/claude";
+import { codexAdapter as codexSubpathAdapter } from "@outright/agent-steps/codex";
+
+const srcDir = fileURLToPath(new URL("../src/", import.meta.url));
+const fixtureRun = {
+  model: "",
+  reasoningEffort: "medium",
+  approvalPolicy: "workspace-write",
+  prompt: "Summarize the staged diff",
+};
+
+test("@outright/agent-steps is standalone and exports codex and claude harness adapters", () => {
+  const sourceFiles = readdirSync(srcDir).filter((name) => name.endsWith(".mjs"));
+  assert.ok(sourceFiles.length >= 4);
+  for (const name of sourceFiles) {
+    const source = readFileSync(path.join(srcDir, name), "utf8");
+    assert.doesNotMatch(source, /\bfrom\s+["'][^"']*server\//, `${name} must not import from server/`);
+  }
+
+  assert.equal(ADAPTER_CONTRACT_VERSION, 1);
+  assert.equal(contractExports.ADAPTER_CONTRACT_VERSION, 1);
+  assert.equal(codexAdapter, codexSubpathAdapter);
+  assert.equal(claudeAdapter, claudeSubpathAdapter);
+  assert.deepEqual(EXECUTION_ADAPTER_IDS, ["codex", "claude"]);
+  assert.deepEqual(EXECUTION_ADAPTERS.map((adapter) => adapter.id), ["codex", "claude"]);
+  assert.deepEqual(DIRECT_PROVIDER_VARIABLES, []);
+  assert.equal(findExecutionAdapter("codex"), codexAdapter);
+  assert.equal(findExecutionAdapter("claude"), claudeAdapter);
+  assert.equal(findExecutionAdapter("anthropic-api"), null);
+  assert.equal(requireExecutionAdapter("codex"), codexAdapter);
+  assert.throws(() => requireExecutionAdapter("anthropic-api"), { code: "PROVIDER_UNKNOWN", statusCode: 400 });
+});
+
+test("builds codex and claude launches for fresh and resumed fixture runs", () => {
+  const worktreePath = "/tmp/fixture-worktree";
+
+  const codexFresh = buildExecutionLaunch({
+    worktreePath,
+    run: { provider: "codex", ...fixtureRun, model: "gpt-5.4", prompt: "--help" },
+  });
+  assert.equal(codexFresh.executable, "codex");
+  assert.deepEqual(codexFresh.args, [
+    "exec", "--json", "-C", worktreePath, "--sandbox", "workspace-write",
+    "--model", "gpt-5.4", "-c", 'model_reasoning_effort="medium"', "--", "--help",
+  ]);
+
+  const codexResume = buildExecutionLaunch({
+    conversation: { worktreePath },
+    run: { provider: "codex", ...fixtureRun, approvalPolicy: "danger-full-access" },
+    sessionId: "01a12627-f09a-7fd1-acee-6058eb376e35",
+  });
+  assert.deepEqual(codexResume.args, [
+    "exec", "resume", "--json",
+    "-c", 'model_reasoning_effort="medium"',
+    "--dangerously-bypass-approvals-and-sandbox",
+    "--", "01a12627-f09a-7fd1-acee-6058eb376e35", fixtureRun.prompt,
+  ]);
+
+  const claudeFresh = buildExecutionLaunch({
+    worktreePath,
+    run: { provider: "claude", ...fixtureRun, model: "sonnet", approvalPolicy: "read-only" },
+  });
+  assert.equal(claudeFresh.executable, "claude");
+  assert.deepEqual(claudeFresh.args, [
+    "-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
+    "--permission-prompts", "none", "--permission-mode", "plan",
+    "--model", "sonnet", "--effort", "medium", "--", fixtureRun.prompt,
+  ]);
+
+  const claudeResume = buildExecutionLaunch({
+    conversation: { worktreePath },
+    run: { provider: "claude", ...fixtureRun, reasoningEffort: "high" },
+    sessionId: "a1d55507-d4ad-43ef-8154-19b111bbed42",
+  });
+  assert.deepEqual(claudeResume.args, [
+    "-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
+    "--permission-prompts", "none", "--permission-mode", "acceptEdits",
+    "--effort", "high", "--resume", "a1d55507-d4ad-43ef-8154-19b111bbed42", "--", fixtureRun.prompt,
+  ]);
+
+  assert.throws(
+    () => validateExecutionConfiguration({ provider: "claude", ...fixtureRun, model: "haiku", approvalPolicy: "read-only" }),
+    { code: "PROVIDER_CONFIGURATION_UNSUPPORTED", statusCode: 409 },
+  );
+  assert.throws(
+    () => buildExecutionLaunch({ worktreePath, run: { provider: "codex", ...fixtureRun }, sessionId: "--bad" }),
+    { code: "PROVIDER_SESSION_INVALID", statusCode: 400 },
+  );
+});
+
+test("filters harness account environments and composes custom registries with direct providers", () => {
+  const inherited = {
+    PATH: "/usr/bin",
+    claude_config_dir: "/inherited/claude",
+    ANTHROPIC_API_KEY: "fixture-env-key",
+    ANTHROPIC_MODEL: "sonnet",
+    CODEX_HOME: "/inherited/codex",
+    CODEX_API_KEY: "fixture-codex-key",
+  };
+
+  assert.equal(buildExecutionEnvironment("claude", inherited).ANTHROPIC_API_KEY, "fixture-env-key");
+  const claudeScoped = buildExecutionEnvironment("claude", inherited, inherited, { homePath: "/accounts/work-claude" });
+  assert.equal(claudeScoped.CLAUDE_CONFIG_DIR, "/accounts/work-claude");
+  assert.equal(claudeScoped.claude_config_dir, undefined);
+  assert.equal(claudeScoped.ANTHROPIC_API_KEY, undefined);
+  assert.equal(claudeScoped.ANTHROPIC_MODEL, "sonnet");
+
+  const codexScoped = withAccountHome(inherited, codexAdapter.accounts, "/accounts/work-codex");
+  assert.equal(codexScoped.CODEX_HOME, "/accounts/work-codex");
+  assert.equal(codexScoped.CODEX_API_KEY, undefined);
+  assert.equal(codexScoped.ANTHROPIC_API_KEY, "fixture-env-key");
+
+  const directFixture = defineAdapter({
+    id: "fixture-direct",
+    label: "Fixture Direct",
+    kind: "direct-provider",
+    contractVersion: ADAPTER_CONTRACT_VERSION,
+    modelProvider: "fixture",
+    authority: { source: "env", variable: "OUTRIGHT_FIXTURE_KEY" },
+    environment: ["OUTRIGHT_FIXTURE_KEY"],
+    versions: { minimum: "1.0.0", belowMajor: 2 },
+    capabilities: {
+      permissionModes: { "read-only": "no-tools" },
+      models: ["fixture-1"],
+      reasoningEfforts: ["medium"],
+      structuredOutput: "jsonl",
+      hosted: true,
+    },
+    defaultModel: "fixture-1",
+    detect: () => ({ available: true, version: "1.0.0", reason: "" }),
+    buildLaunch: ({ run }) => ({ executable: "node", args: ["--", run.prompt], display: "fixture" }),
+    normalize: (raw) => [{ type: "provider.event", payload: raw }],
+  });
+
+  const registry = createExecutionAdapterRegistry([codexAdapter, claudeAdapter, directFixture]);
+  assert.deepEqual(registry.EXECUTION_ADAPTER_IDS, ["codex", "claude", "fixture-direct"]);
+  assert.deepEqual(registry.DIRECT_PROVIDER_VARIABLES, ["OUTRIGHT_FIXTURE_KEY"]);
+
+  const runtimeEnv = { PATH: "/usr/bin", outright_fixture_key: "fixture-secret", OUTRIGHT_FIXTURE_KEY: "fixture-secret" };
+  assert.equal(registry.withoutDirectProviderCredentials(runtimeEnv).OUTRIGHT_FIXTURE_KEY, undefined);
+  assert.equal(registry.withoutDirectProviderCredentials(runtimeEnv).outright_fixture_key, undefined);
+  assert.equal(registry.buildExecutionEnvironment("codex", runtimeEnv).OUTRIGHT_FIXTURE_KEY, undefined);
+  assert.equal(registry.buildExecutionEnvironment("fixture-direct", runtimeEnv).OUTRIGHT_FIXTURE_KEY, "fixture-secret");
+  assert.throws(
+    () => registry.buildExecutionEnvironment("fixture-direct", runtimeEnv, runtimeEnv, { homePath: "/accounts/none" }),
+    { code: "PROVIDER_ACCOUNT_UNSUPPORTED" },
+  );
+  assert.throws(() => createExecutionAdapterRegistry([codexAdapter, codexAdapter]), /unique/);
+  assert.throws(() => createExecutionAdapterRegistry("not-an-array"), TypeError);
+});
+
+test("normalizes codex and claude events and checks contract helpers", () => {
+  const codexEvents = [
+    { type: "thread.started", thread_id: "thread-1" },
+    { type: "item.started", item: { id: "i1", type: "command_execution", command: "pwd" } },
+    { type: "item.completed", item: { id: "i2", type: "agent_message", text: "READY" } },
+    { type: "turn.completed", usage: { input_tokens: 10, output_tokens: 4 } },
+    { type: "turn.failed", error: { message: "fixture failure" } },
+  ].flatMap((record) => codexAdapter.normalize(record));
+  for (const event of codexEvents) assert.ok(NORMALIZED_EVENT_TYPES.includes(event.type));
+  assert.deepEqual(codexEvents.map((event) => event.type), [
+    "session", "tool.started", "assistant.message", "usage", "provider.failure",
+  ]);
+  assert.equal(codexEvents.at(-1).payload.terminal, true);
+
+  const claudeEvents = [
+    { type: "system", subtype: "init", session_id: "sess-1" },
+    { type: "stream_event", event: { delta: { type: "text_delta", text: "OK" } } },
+    { type: "assistant", message: { model: "claude-sonnet-5-5", content: [{ type: "tool_use", id: "t1", name: "Read" }] } },
+    { type: "rate_limit_event", rate_limit_info: { rateLimitType: "five_hour", utilization: 0.25, resetsAt: 1791650400, status: "allowed" } },
+    { type: "result", is_error: false, result: "OK", total_cost_usd: 0.01, usage: { input_tokens: 5, output_tokens: 2 } },
+  ].flatMap((record) => claudeAdapter.normalize(record));
+  for (const event of claudeEvents) assert.ok(NORMALIZED_EVENT_TYPES.includes(event.type));
+  assert.deepEqual(claudeEvents.map((event) => event.type), [
+    "session", "assistant.delta", "tool.started", "model", "rate_limit", "assistant.message", "usage",
+  ]);
+
+  assert.equal(describeAdapter(codexAdapter).id, "codex");
+  assert.equal(describeAdapter(claudeAdapter).capabilities.usageLimits, true);
+  assert.equal(versionCompatibility(codexAdapter, codexAdapter.parseVersion("codex-cli 0.162.1")).compatible, true);
+  assert.equal(versionCompatibility(claudeAdapter, claudeAdapter.parseVersion("2.1.296 (Claude Code)")).compatible, true);
+  assert.equal(modelMatches(claudeAdapter, "sonnet", "claude-sonnet-5-5-20261001"), true);
+  assert.equal(requestedModel(codexAdapter, ""), "");
+  assert.equal(isModelName("gpt-5.4"), true);
+  assert.equal(isProviderSessionId("01a12627-f09a-7fd1-acee-6058eb376e35"), true);
+});
