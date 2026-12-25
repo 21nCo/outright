@@ -23,7 +23,10 @@ export function withAccountHome(environment, { homeVariable, isCredential }, hom
 export function createExecutionAdapterRegistry(adapters) {
   if (!Array.isArray(adapters)) throw new TypeError("Execution adapters must be an array");
   for (const adapter of adapters) {
-    if (!adapter || typeof adapter !== "object" || typeof adapter.id !== "string" || !adapter.id || !Array.isArray(adapter.environment) || typeof adapter.buildLaunch !== "function") {
+    if (!adapter || typeof adapter !== "object" || typeof adapter.id !== "string" || !adapter.id || !Array.isArray(adapter.environment) || typeof adapter.buildLaunch !== "function"
+      // The credential filter below reads the declared variables once, so an
+      // adapter whose declaration could change later is refused.
+      || !Object.isFrozen(adapter) || !Object.isFrozen(adapter.environment)) {
       throw new TypeError("Each execution adapter must be created with defineAdapter");
     }
   }
@@ -52,9 +55,12 @@ export function createExecutionAdapterRegistry(adapters) {
     return adapter;
   }
 
+  // Only a fresh Codex argv names the worktree. Every other launch works in the
+  // directory it is spawned in, so the result carries it as `cwd` for spawn.
   function buildExecutionLaunch({ conversation, worktreePath = conversation?.worktreePath, run, sessionId } = {}) {
     const adapter = validateExecutionConfiguration({ ...run, sessionId });
-    return adapter.buildLaunch({ worktreePath, run, sessionId: sessionId || null });
+    const launch = adapter.buildLaunch({ worktreePath, run, sessionId: sessionId || null });
+    return worktreePath ? { ...launch, cwd: worktreePath } : launch;
   }
 
   // Direct-provider variables are removed from every spawn and handed only to

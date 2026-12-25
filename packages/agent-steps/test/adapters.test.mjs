@@ -44,7 +44,7 @@ test("@outright/agent-steps is standalone and exports codex and claude harness a
   assert.ok(sourceFiles.length >= 4);
   for (const name of sourceFiles) {
     const source = readFileSync(path.join(srcDir, name), "utf8");
-    assert.doesNotMatch(source, /\bfrom\s+["'][^"']*server\//, `${name} must not import from server/`);
+    assert.doesNotMatch(source, /\b(?:from|import)\s*\(?\s*["'`][^"'`]*server\//, `${name} must not import from server/`);
     // These modules run inside the server process, so they follow the rule
     // server/child-process.test.mjs enforces there: none starts a process.
     assert.doesNotMatch(source, /child_process|node-pty|process\.binding\(|\bspawn_sync\b|\bspawnExecution\b/, `${name} must not start processes`);
@@ -110,6 +110,9 @@ test("builds codex and claude launches for fresh and resumed fixture runs", () =
     "--permission-prompts", "none", "--permission-mode", "acceptEdits",
     "--effort", "high", "--resume", "a1d55507-d4ad-43ef-8154-19b111bbed42", "--", fixtureRun.prompt,
   ]);
+
+  // Only the fresh Codex argv names the worktree, so every launch carries it.
+  for (const launch of [codexFresh, codexResume, claudeFresh, claudeResume]) assert.equal(launch.cwd, worktreePath);
 
   assert.throws(
     () => validateExecutionConfiguration({ provider: "claude", ...fixtureRun, model: "haiku", approvalPolicy: "read-only" }),
@@ -212,6 +215,21 @@ test("filters harness account environments and composes custom registries with d
   );
   assert.throws(() => createExecutionAdapterRegistry([codexAdapter, codexAdapter]), /unique/);
   assert.throws(() => createExecutionAdapterRegistry("not-an-array"), TypeError);
+  // A declaration that could change after registration would escape the filter.
+  assert.throws(() => createExecutionAdapterRegistry([{ ...directFixture }]), /defineAdapter/);
+  assert.throws(() => createExecutionAdapterRegistry([Object.freeze({ ...directFixture, environment: ["OUTRIGHT_FIXTURE_KEY"] })]), /defineAdapter/);
+});
+
+test("reads versions with their prerelease suffix in linear time", () => {
+  for (const [text, version] of [
+    ["codex-cli 0.162.1", "0.162.1"], ["2.1.296 (Claude Code)", "2.1.296"], ["v1.2.3+build", "1.2.3"],
+    ["codex-cli 0.162.1-rc.1", "0.162.1-rc.1"], ["0.162.1--x", "0.162.1--x"], ["0.162.1-rc.1. See 2.0.0", "0.162.1-rc.1"],
+    ["1.2.3.4", null], ["1.2.3-", null], ["1.2.3-.4", null], ["development build", null], [null, null],
+  ]) assert.equal(contractExports.parseSemanticVersion(text), version, String(text));
+  const started = performance.now();
+  contractExports.parseSemanticVersion(`0.0.0--${".-0.0.0--".repeat(40_000)}.`);
+  contractExports.parseSemanticVersion(`0.0.0--.${"-0.0.0--.".repeat(40_000)}`);
+  assert.ok(performance.now() - started < 5_000, "a long version text is read without rescanning it");
 });
 
 test("normalizes codex and claude events and checks contract helpers", () => {

@@ -45,8 +45,9 @@ export function configurationError(message, code = "PROVIDER_CONFIGURATION_UNSUP
 }
 
 // Keeps a prerelease suffix, so "0.162.1-rc.1" is never read as 0.162.1.
+// Nothing is required after the suffix, so a long one is never rescanned.
 export function parseSemanticVersion(text) {
-  const match = String(text ?? "").match(/(?:^|[^\d.])(\d+\.\d+\.\d+)(-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?![\d.-])/);
+  const match = String(text ?? "").match(/(?:^|[^\d.])(\d+\.\d+\.\d+)(?![\d.]|-(?![0-9A-Za-z-]))(-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?/);
   return match ? match[1] + (match[2] ?? "") : null;
 }
 
