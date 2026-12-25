@@ -1,3 +1,4 @@
+import path from "node:path";
 import { claudeAdapter } from "./claude.mjs";
 import { codexAdapter } from "./codex.mjs";
 import { configurationError, validateRunConfiguration } from "./contract.mjs";
@@ -57,10 +58,14 @@ export function createExecutionAdapterRegistry(adapters) {
 
   // Only a fresh Codex argv names the worktree. Every other launch works in the
   // directory it is spawned in, so the result carries it as `cwd` for spawn.
+  // A relative path is resolved here, once: Codex would resolve its argument
+  // again from inside `cwd`. An absolute path is passed on as given.
   function buildExecutionLaunch({ conversation, worktreePath = conversation?.worktreePath, run, sessionId } = {}) {
     const adapter = validateExecutionConfiguration({ ...run, sessionId });
-    const launch = adapter.buildLaunch({ worktreePath, run, sessionId: sessionId || null });
-    return worktreePath ? { ...launch, cwd: worktreePath } : launch;
+    const relative = typeof worktreePath === "string" && worktreePath && !path.isAbsolute(worktreePath);
+    const directory = relative ? path.resolve(worktreePath) : worktreePath;
+    const launch = adapter.buildLaunch({ worktreePath: directory, run, sessionId: sessionId || null });
+    return directory ? { ...launch, cwd: directory } : launch;
   }
 
   // Direct-provider variables are removed from every spawn and handed only to

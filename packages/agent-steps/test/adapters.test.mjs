@@ -134,6 +134,22 @@ test("a fresh codex launch without a worktree path is rejected", () => {
   assert.equal(buildExecutionLaunch({ run: { ...run, provider: "claude" } }).args.includes(undefined), false);
 });
 
+test("a relative worktree path is resolved once and an absolute one is kept as given", () => {
+  const launchIn = (worktreePath, provider, sessionId) => buildExecutionLaunch({ worktreePath, run: { provider, ...fixtureRun }, sessionId });
+  const absolute = `${path.resolve("fixture-checkout")}${path.sep}`;
+  for (const [given, expected] of [["./fixture-checkout", path.resolve("fixture-checkout")], [".", process.cwd()], [absolute, absolute]]) {
+    const { args, cwd } = launchIn(given, "codex");
+    assert.equal(cwd, expected);
+    assert.equal(args[args.indexOf("-C") + 1], expected);
+    // Codex resolves -C from the directory it is spawned in.
+    assert.equal(path.resolve(cwd, args[args.indexOf("-C") + 1]), path.resolve(given));
+    assert.equal(launchIn(given, "codex", "fixture-session").cwd, expected);
+    assert.equal(launchIn(given, "claude").cwd, expected);
+  }
+  const { args, cwd } = buildExecutionLaunch({ conversation: { worktreePath: "fixture-checkout" }, run: { provider: "codex", ...fixtureRun } });
+  assert.deepEqual([args[args.indexOf("-C") + 1], cwd], [path.resolve("fixture-checkout"), path.resolve("fixture-checkout")]);
+});
+
 test("harness environments never carry Outright's direct-provider settings", () => {
   const kept = { PATH: "/usr/bin", ANTHROPIC_API_KEY: "fixture-harness-key", OUTRIGHT_FIXTURE_KEPT: "kept" };
   const inherited = {
