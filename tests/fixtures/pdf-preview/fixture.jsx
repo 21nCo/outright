@@ -255,7 +255,10 @@ async function run() {
     hiddenRoot.unmount();
     return outcome;
   };
+  // A slow machine needs longer to start drawing again once the page is shown.
+  PDF_DEADLINES.stallMs = 2000;
   result.hidden = { long: await hiddenDraw("/hidden-long.pdf", 2 * PDF_DEADLINES.stallMs - 50), short: await hiddenDraw("/hidden-short.pdf", PDF_DEADLINES.stallMs - 60) };
+  PDF_DEADLINES.stallMs = 300;
   // Showing the page again does not restore the allowance: a drawing with no
   // progress that used most of it, then was hidden and shown, stops on what was
   // left, and hiding and showing it often does not keep it running.

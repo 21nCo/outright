@@ -1,0 +1,21 @@
+{
+  "name": "@outright/agent-steps",
+  "version": "0.1.0",
+  "description": "Execution adapter contract and harness adapters for Outright agent steps",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "exports": {
+    ".": "./src/index.mjs",
+    "./contract": "./src/contract.mjs",
+    "./codex": "./src/codex.mjs",
+    "./claude": "./src/claude.mjs"
+  },
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "test": "node --test \"test/*.test.mjs\""
+  }
+}
