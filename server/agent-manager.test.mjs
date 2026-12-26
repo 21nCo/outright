@@ -1498,7 +1498,7 @@ test("a newly exited hard fault advances an older transient admission backoff", 
 
 test("builds sandboxed provider commands with model and reasoning settings", () => {
   const codex = buildProviderCommand(conversation, { provider: "codex", model: "gpt-5.4", reasoningEffort: "high", approvalPolicy: "read-only", prompt: "Review" });
-  assert.deepEqual(codex.args.slice(0, 6), ["exec", "--json", "-C", "/tmp/project", "--sandbox", "read-only"]);
+  assert.deepEqual(codex.args.slice(0, 6), ["exec", "--json", "-C", path.resolve("/tmp/project"), "--sandbox", "read-only"]);
   assert.ok(codex.args.includes("model_reasoning_effort=\"high\""));
 
   const claude = buildProviderCommand(conversation, { provider: "claude", model: "sonnet", reasoningEffort: "xhigh", approvalPolicy: "workspace-write", prompt: "Implement" });
