@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -134,10 +135,13 @@ test("a fresh codex launch without a worktree path is rejected", () => {
   assert.equal(buildExecutionLaunch({ run: { ...run, provider: "claude" } }).args.includes(undefined), false);
 });
 
-test("a relative worktree path is resolved once and an absolute one is kept as given", () => {
+test("launch directories are absolute and absolute worktree paths are kept as given", () => {
   const launchIn = (worktreePath, provider, sessionId) => buildExecutionLaunch({ worktreePath, run: { provider, ...fixtureRun }, sessionId });
+  const fromProcessDirectory = (relative) => process.platform === "win32"
+    ? path.resolve(relative)
+    : `${process.cwd() === "/" ? "" : process.cwd()}/${relative}`;
   const absolute = `${path.resolve("fixture-checkout")}${path.sep}`;
-  for (const [given, expected] of [["./fixture-checkout", path.resolve("fixture-checkout")], [".", process.cwd()], [absolute, absolute]]) {
+  for (const [given, expected] of [["./fixture-checkout", fromProcessDirectory("./fixture-checkout")], [".", fromProcessDirectory(".")], [absolute, absolute]]) {
     const { args, cwd } = launchIn(given, "codex");
     assert.equal(cwd, expected);
     assert.equal(args[args.indexOf("-C") + 1], expected);
@@ -147,7 +151,32 @@ test("a relative worktree path is resolved once and an absolute one is kept as g
     assert.equal(launchIn(given, "claude").cwd, expected);
   }
   const { args, cwd } = buildExecutionLaunch({ conversation: { worktreePath: "fixture-checkout" }, run: { provider: "codex", ...fixtureRun } });
-  assert.deepEqual([args[args.indexOf("-C") + 1], cwd], [path.resolve("fixture-checkout"), path.resolve("fixture-checkout")]);
+  const expected = fromProcessDirectory("fixture-checkout");
+  assert.deepEqual([args[args.indexOf("-C") + 1], cwd], [expected, expected]);
+});
+
+test("POSIX launch paths preserve parent segments after symlinks and missing directories", { skip: process.platform === "win32" }, (t) => {
+  const root = mkdtempSync(path.join(tmpdir(), "agent-steps-worktree-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const targetParent = path.join(root, "target");
+  const targetChild = path.join(targetParent, "child");
+  const targetCheckout = path.join(targetParent, "checkout");
+  mkdirSync(targetChild, { recursive: true });
+  mkdirSync(targetCheckout);
+  mkdirSync(path.join(root, "checkout"));
+  symlinkSync(targetChild, path.join(root, "linked"));
+
+  const relativeRoot = path.relative(process.cwd(), root);
+  const run = { provider: "codex", ...fixtureRun };
+  const linked = buildExecutionLaunch({ worktreePath: `${relativeRoot}/linked/../checkout`, run });
+  assert.ok(path.isAbsolute(linked.cwd));
+  assert.equal(linked.args[linked.args.indexOf("-C") + 1], linked.cwd);
+  assert.equal(realpathSync.native(linked.cwd), realpathSync.native(targetCheckout));
+
+  const missing = buildExecutionLaunch({ worktreePath: `${relativeRoot}/missing/../checkout`, run });
+  assert.ok(path.isAbsolute(missing.cwd));
+  assert.equal(missing.args[missing.args.indexOf("-C") + 1], missing.cwd);
+  assert.throws(() => realpathSync.native(missing.cwd), { code: "ENOENT" });
 });
 
 test("harness environments never carry Outright's direct-provider settings", () => {
@@ -234,6 +263,32 @@ test("filters harness account environments and composes custom registries with d
   // A declaration that could change after registration would escape the filter.
   assert.throws(() => createExecutionAdapterRegistry([{ ...directFixture }]), /defineAdapter/);
   assert.throws(() => createExecutionAdapterRegistry([Object.freeze({ ...directFixture, environment: ["OUTRIGHT_FIXTURE_KEY"] })]), /defineAdapter/);
+});
+
+test("registration reads each adapter environment once for filtering and launch", () => {
+  let reads = 0;
+  const direct = Object.freeze({
+    id: "fixture-direct",
+    buildLaunch: () => ({}),
+    get environment() {
+      reads += 1;
+      return reads === 1 ? Object.freeze(["OUTRIGHT_TEST_SETTING"]) : Object.freeze([]);
+    },
+  });
+  const registry = createExecutionAdapterRegistry([codexAdapter, direct]);
+  const inherited = { PATH: "/usr/bin", outright_test_setting: "test-inherited" };
+  const runtime = { OUTRIGHT_TEST_SETTING: "test-runtime" };
+
+  assert.deepEqual(registry.DIRECT_PROVIDER_VARIABLES, ["OUTRIGHT_TEST_SETTING"]);
+  assert.deepEqual(registry.buildExecutionEnvironment("codex", runtime, inherited), { PATH: "/usr/bin" });
+  assert.deepEqual(registry.buildExecutionEnvironment(direct.id, runtime, inherited), { PATH: "/usr/bin", OUTRIGHT_TEST_SETTING: "test-runtime" });
+  assert.equal(reads, 1);
+
+  const invalid = Object.freeze({ id: direct.id, buildLaunch: direct.buildLaunch, environment: Object.freeze([123]) });
+  assert.throws(
+    () => createExecutionAdapterRegistry([invalid]),
+    /environment names must be strings/,
+  );
 });
 
 test("reads versions with their prerelease suffix in linear time", () => {

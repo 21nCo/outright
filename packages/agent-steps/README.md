@@ -10,6 +10,8 @@ const { executable, args, cwd } = buildExecutionLaunch({ worktreePath, run, sess
 spawn(executable, args, { cwd, env: buildExecutionEnvironment(run.provider) });
 ```
 
-Always pass `cwd` to `spawn`. Only a fresh Codex launch names the worktree in its arguments; a Claude launch or a resumed Codex session works in the directory it is spawned in. `cwd` is the `worktreePath` you gave, or `conversation.worktreePath`; a relative path is resolved against your process's directory first. When you give neither, the result has no `cwd` and the CLI would work in your own process's directory.
+Pass `cwd` to `spawn`. The launch uses `worktreePath` or `conversation.worktreePath` and makes relative paths absolute against your process's directory. A fresh Codex launch requires a worktree path and also passes it as `-C`. Without a worktree path, Claude and resumed Codex inherit your process's working directory.
 
-Create every adapter you register with `defineAdapter`. `createExecutionAdapterRegistry` refuses one that could still change, because it reads the credential variables to remove from harness environments once.
+On Windows, use an executable that `spawn` can start directly without a shell, such as a native `codex.exe` on `PATH` or its absolute path in place of `executable`. A `.cmd` shim requires a shell.
+
+Create every adapter you register with `defineAdapter`. `createExecutionAdapterRegistry` takes one copy of each adapter's declared environment at registration and uses it to filter and build launch environments.

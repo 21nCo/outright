@@ -23,15 +23,25 @@ export function withAccountHome(environment, { homeVariable, isCredential }, hom
 
 export function createExecutionAdapterRegistry(adapters) {
   if (!Array.isArray(adapters)) throw new TypeError("Execution adapters must be an array");
-  for (const adapter of adapters) {
-    if (!adapter || typeof adapter !== "object" || typeof adapter.id !== "string" || !adapter.id || !Array.isArray(adapter.environment) || typeof adapter.buildLaunch !== "function"
-      // The credential filter below reads the declared variables once, so an
-      // adapter whose declaration could change later is refused.
-      || !Object.isFrozen(adapter) || !Object.isFrozen(adapter.environment)) {
+  const EXECUTION_ADAPTERS = Object.freeze([...adapters]);
+  const adapterEnvironments = new Map();
+  for (const adapter of EXECUTION_ADAPTERS) {
+    if (!adapter || typeof adapter !== "object" || typeof adapter.id !== "string" || !adapter.id
+      || typeof adapter.buildLaunch !== "function" || !Object.isFrozen(adapter)) {
       throw new TypeError("Each execution adapter must be created with defineAdapter");
     }
+    // Even a frozen adapter can declare its environment with a getter. Use the
+    // same snapshot when removing and restoring direct-provider variables.
+    const declaredEnvironment = adapter.environment;
+    if (!Array.isArray(declaredEnvironment) || !Object.isFrozen(declaredEnvironment)) {
+      throw new TypeError("The execution adapter environment must be a frozen array from defineAdapter");
+    }
+    const environment = [...declaredEnvironment];
+    if (!environment.every((variable) => typeof variable === "string")) {
+      throw new TypeError("Execution adapter environment names must be strings");
+    }
+    adapterEnvironments.set(adapter, environment);
   }
-  const EXECUTION_ADAPTERS = Object.freeze([...adapters]);
   const EXECUTION_ADAPTER_IDS = Object.freeze(EXECUTION_ADAPTERS.map((adapter) => adapter.id));
   if (new Set(EXECUTION_ADAPTER_IDS).size !== EXECUTION_ADAPTER_IDS.length) {
     throw new TypeError("Execution adapter ids must be unique");
@@ -58,12 +68,16 @@ export function createExecutionAdapterRegistry(adapters) {
 
   // Only a fresh Codex argv names the worktree. Every other launch works in the
   // directory it is spawned in, so the result carries it as `cwd` for spawn.
-  // A relative path is resolved here, once: Codex would resolve its argument
-  // again from inside `cwd`. An absolute path is passed on as given.
+  // Make relative paths absolute so Codex's -C names the same directory as
+  // cwd. On POSIX the filesystem must resolve parent segments and symlinks.
   function buildExecutionLaunch({ conversation, worktreePath = conversation?.worktreePath, run, sessionId } = {}) {
     const adapter = validateExecutionConfiguration({ ...run, sessionId });
-    const relative = typeof worktreePath === "string" && worktreePath && !path.isAbsolute(worktreePath);
-    const directory = relative ? path.resolve(worktreePath) : worktreePath;
+    let directory = worktreePath;
+    if (typeof worktreePath === "string" && worktreePath && !path.isAbsolute(worktreePath)) {
+      directory = process.platform === "win32"
+        ? path.resolve(worktreePath)
+        : `${process.cwd().replace(/\/$/, "")}/${worktreePath}`;
+    }
     const launch = adapter.buildLaunch({ worktreePath: directory, run, sessionId: sessionId || null });
     return directory ? { ...launch, cwd: directory } : launch;
   }
@@ -71,7 +85,7 @@ export function createExecutionAdapterRegistry(adapters) {
   // Direct-provider variables are removed from every spawn and handed only to
   // the adapter that declares them. A harness keeps its CLI's own authority,
   // including any credentials the user configured for that CLI.
-  const DIRECT_PROVIDER_VARIABLES = Object.freeze(EXECUTION_ADAPTERS.flatMap((adapter) => adapter.environment));
+  const DIRECT_PROVIDER_VARIABLES = Object.freeze([...adapterEnvironments.values()].flat());
   const directProviderVariables = new Set([...OUTRIGHT_DIRECT_PROVIDER_VARIABLES, ...DIRECT_PROVIDER_VARIABLES]);
 
   // The base environment for any subprocess that is not a direct-provider run.
@@ -85,7 +99,7 @@ export function createExecutionAdapterRegistry(adapters) {
   function buildExecutionEnvironment(id, runtimeEnvironment = process.env, inherited = runtimeEnvironment, account = null) {
     const adapter = requireExecutionAdapter(id);
     const environment = withoutDirectProviderCredentials(inherited);
-    for (const variable of adapter.environment) if (runtimeEnvironment[variable]) environment[variable] = runtimeEnvironment[variable];
+    for (const variable of adapterEnvironments.get(adapter)) if (runtimeEnvironment[variable]) environment[variable] = runtimeEnvironment[variable];
     if (account?.homePath) {
       if (!adapter.accounts) throw configurationError(`${adapter.label} has no selectable accounts`, "PROVIDER_ACCOUNT_UNSUPPORTED");
       return withAccountHome(environment, adapter.accounts, account.homePath);
