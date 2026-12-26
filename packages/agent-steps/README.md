@@ -20,4 +20,4 @@ Pass `cwd` to `spawn`. The launch uses `worktreePath` or `conversation.worktreeP
 
 On Windows, use an executable that `spawn` can start directly without a shell, such as a native `codex.exe` on `PATH` or its absolute path in place of `executable`. A `.cmd` shim requires a shell.
 
-Create every adapter you register with `defineAdapter`. `createExecutionAdapterRegistry` accepts only the objects that function returned, not copies or hand-built ones, and they cannot be changed afterwards. Only a `direct-provider` adapter receives the `OUTRIGHT_*` variables it declares; a harness never does.
+Create every adapter you register with `defineAdapter`. `createExecutionAdapterRegistry` accepts only the objects that function returned, not copies or hand-built ones, and they cannot be changed afterwards. Only a `direct-provider` adapter receives the `OUTRIGHT_*` variables it declares; a harness never does. No launch environment inherits an `OUTRIGHT_*` variable, in any letter case.

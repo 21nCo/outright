@@ -91,9 +91,11 @@ export function createExecutionAdapterRegistry(adapters) {
 
   // A configured account selects its CLI home directory; the default account
   // keeps whatever home and credentials the inherited environment selects.
+  // No OUTRIGHT_* setting is inherited, declared by a registered adapter or
+  // not; only the chosen adapter's own variables are added back.
   function buildExecutionEnvironment(id, runtimeEnvironment = process.env, inherited = runtimeEnvironment, account = null) {
     const adapter = requireExecutionAdapter(id);
-    const environment = withoutDirectProviderCredentials(inherited);
+    const environment = Object.fromEntries(Object.entries(inherited).filter(([key]) => !/^OUTRIGHT_/i.test(key)));
     for (const variable of adapter.environment) if (runtimeEnvironment[variable]) environment[variable] = runtimeEnvironment[variable];
     if (account?.homePath) {
       if (!adapter.accounts) throw configurationError(`${adapter.label} has no selectable accounts`, "PROVIDER_ACCOUNT_UNSUPPORTED");

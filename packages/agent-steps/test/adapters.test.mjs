@@ -222,7 +222,10 @@ test("the README example starts an executable that reads standard input to its e
 });
 
 test("harness environments never carry Outright's direct-provider settings", () => {
-  const kept = { PATH: "/usr/bin", ANTHROPIC_API_KEY: "fixture-harness-key", OUTRIGHT_FIXTURE_KEPT: "kept" };
+  const launch = { PATH: "/usr/bin", ANTHROPIC_API_KEY: "fixture-harness-key" };
+  // A setting no registered adapter declares: other subprocesses keep it, but
+  // no launch inherits it.
+  const kept = { ...launch, OUTRIGHT_FIXTURE_KEPT: "kept", Outright_Fixture_Mixed: "kept" };
   const inherited = {
     ...kept,
     OUTRIGHT_ANTHROPIC_API_KEY: "fixture-direct-key",
@@ -234,12 +237,12 @@ test("harness environments never carry Outright's direct-provider settings", () 
   const custom = createExecutionAdapterRegistry([codexAdapter]);
   assert.deepEqual(withoutDirectProviderCredentials(inherited), kept);
   assert.deepEqual(custom.withoutDirectProviderCredentials(inherited), kept);
-  assert.deepEqual(custom.buildExecutionEnvironment("codex", inherited), kept);
+  assert.deepEqual(custom.buildExecutionEnvironment("codex", inherited), launch);
   for (const { id, accounts } of EXECUTION_ADAPTERS) {
-    assert.deepEqual(buildExecutionEnvironment(id, inherited), kept, id);
+    assert.deepEqual(buildExecutionEnvironment(id, inherited), launch, id);
     const scoped = buildExecutionEnvironment(id, inherited, inherited, { homePath: "/accounts/fixture" });
     assert.equal(scoped[accounts.homeVariable], "/accounts/fixture");
-    assert.deepEqual(Object.keys(scoped).filter((name) => /^outright_anthropic_/i.test(name)), [], id);
+    assert.deepEqual(Object.keys(scoped).filter((name) => /^outright_/i.test(name)), [], id);
   }
 });
 
@@ -345,7 +348,7 @@ test("only a direct provider receives the variables it declares", () => {
   const harness = defineAdapter(harnessSpec({ environment: ["OUTRIGHT_ANTHROPIC_API_KEY", "OUTRIGHT_TEST_SETTING"] }));
   assert.deepEqual(harness.environment, []);
   const registry = createExecutionAdapterRegistry([harness, direct]);
-  const inherited = { PATH: "/usr/bin", outright_test_setting: "test-inherited" };
+  const inherited = { PATH: "/usr/bin", outright_test_setting: "test-inherited", OUTRIGHT_OTHER: "test-other", Outright_Mixed: "test-mixed" };
   const runtime = { OUTRIGHT_TEST_SETTING: "test-runtime", OUTRIGHT_ANTHROPIC_API_KEY: "test-api-key", OUTRIGHT_OTHER: "test-other" };
   assert.deepEqual(registry.DIRECT_PROVIDER_VARIABLES, ["OUTRIGHT_TEST_SETTING"]);
   assert.deepEqual(registry.buildExecutionEnvironment(harness.id, runtime, { ...inherited, OUTRIGHT_ANTHROPIC_API_KEY: "test-api-key" }), { PATH: "/usr/bin" });
