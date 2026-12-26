@@ -148,7 +148,8 @@ export function defineAdapter(input) {
   const versions = spec.versions ?? {};
   if (!VERSION_PATTERN.test(versions.minimum ?? "") || !Number.isInteger(versions.belowMajor)
     || Number(versions.minimum.split(".")[0]) >= versions.belowMajor) throw contractError(`${spec.id} needs a supported version range`);
-  const capabilities = spec.capabilities ?? {};
+  // Spread first, so a function used as the record is copied as data too.
+  const capabilities = frozenCopy({ ...spec.capabilities });
   const modes = Object.keys(capabilities.permissionModes ?? {});
   if (!modes.length || modes.some((mode) => !APPROVAL_POLICIES.includes(mode))) throw contractError(`${spec.id} must map supported approval policies to native modes`);
   if (!Array.isArray(capabilities.reasoningEfforts) || capabilities.reasoningEfforts.some((effort) => !REASONING_EFFORTS.includes(effort))) throw contractError(`${spec.id} reasoning efforts are invalid`);

@@ -202,12 +202,13 @@ test("Windows launch paths with a root but no drive get the current drive", { sk
 });
 
 // The fake codex reads standard input to its end first, as the real one does
-// when it is not a terminal. With an open pipe the example would never finish.
-test("the README example starts an executable that reads standard input to its end", { skip: process.platform === "win32" }, (t) => {
+// when it is not a terminal, then prints more than a pipe holds. With an open
+// input pipe or an unread output pipe the example would never finish.
+test("the README example runs an executable that reads all its input and prints a lot", { skip: process.platform === "win32" }, (t) => {
   const root = mkdtempSync(path.join(tmpdir(), "agent-steps-readme-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const fake = path.join(root, "codex");
-  writeFileSync(fake, "#!/bin/sh\ncat > /dev/null\necho started > started\n");
+  writeFileSync(fake, "#!/bin/sh\ncat > /dev/null\nhead -c 300000 /dev/zero | tr '\\0' x\necho started > started\n");
   chmodSync(fake, 0o755);
   const packageRoot = fileURLToPath(new URL("../", import.meta.url));
   const [, example] = readFileSync(path.join(packageRoot, "README.md"), "utf8").match(/```js\n([\s\S]*?)```/);
@@ -385,6 +386,10 @@ test("a defined adapter keeps what was checked and cannot be changed", () => {
   const fromFunction = defineAdapter(directSpec({ capabilities: { ...directSpec().capabilities, permissionModes } }));
   permissionModes["workspace-write"] = "write";
   assert.deepEqual(fromFunction.capabilities.permissionModes, { "read-only": "no-tools" });
+  const capabilities = Object.assign(() => {}, directSpec().capabilities);
+  const fromRecord = defineAdapter(directSpec({ capabilities }));
+  capabilities.reasoningEfforts.push("high");
+  assert.deepEqual(fromRecord.capabilities.reasoningEfforts, ["medium"]);
 
   assert.throws(() => defineAdapter(directSpec({ id: ["fixture-direct"] })), /short lowercase identifier/);
 });

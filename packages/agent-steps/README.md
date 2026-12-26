@@ -10,11 +10,11 @@ const { executable, args, cwd } = buildExecutionLaunch({ worktreePath, run, sess
 const child = spawn(executable, args, {
   cwd,
   env: buildExecutionEnvironment(run.provider),
-  stdio: ["ignore", "pipe", "pipe"],
+  stdio: ["ignore", "inherit", "inherit"],
 });
 ```
 
-Close standard input as shown: Codex reads a standard input that is not a terminal to its end before it starts, so an open pipe makes it wait forever.
+Close standard input as shown: Codex reads a standard input that is not a terminal to its end before it starts, so an open pipe makes it wait forever. To handle the output yourself, use `"pipe"` for it and keep reading, because a full pipe stalls the CLI.
 
 Pass `cwd` to `spawn`. The launch uses `worktreePath` or `conversation.worktreePath` and makes relative paths absolute against your process's directory. On macOS and Linux it resolves a path that contains `..` through the file system, links included, and throws when the folder does not exist. A fresh Codex launch requires a worktree path and also passes it as `-C`. Without a worktree path, Claude and resumed Codex inherit your process's working directory.
 
