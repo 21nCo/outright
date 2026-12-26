@@ -37,6 +37,10 @@ function contractError(message) {
   return new TypeError(`Invalid execution adapter: ${message}`);
 }
 
+export function isDirectProviderVariableName(name) {
+  return typeof name === "string" && DIRECT_VARIABLE_PATTERN.test(name);
+}
+
 export function configurationError(message, code = "PROVIDER_CONFIGURATION_UNSUPPORTED", statusCode = 409) {
   const error = new Error(message);
   error.code = code;
@@ -118,9 +122,9 @@ export function defineAdapter(spec) {
       || typeof accounts.parseIdentity !== "function")) throw contractError(`${spec.id} accounts must name a home variable, its standard directory, credential variable rules, identity arguments and a parser`);
   } else {
     // A harness login never grants direct API access.
-    if (authority.source !== "env" || !DIRECT_VARIABLE_PATTERN.test(authority.variable ?? "")) throw contractError(`${spec.id} must reference its own API credential`);
+    if (authority.source !== "env" || !isDirectProviderVariableName(authority.variable)) throw contractError(`${spec.id} must reference its own API credential`);
     if (!Array.isArray(spec.environment) || !spec.environment.includes(authority.variable)
-      || spec.environment.some((variable) => !DIRECT_VARIABLE_PATTERN.test(variable))) throw contractError(`${spec.id} must declare its OUTRIGHT_* launch environment`);
+      || !spec.environment.every(isDirectProviderVariableName)) throw contractError(`${spec.id} must declare its OUTRIGHT_* launch environment`);
     if (typeof spec.detect !== "function") throw contractError(`${spec.id} must detect its credential`);
     if (spec.accounts !== undefined) throw contractError(`${spec.id} direct credentials are configured by environment, not account homes`);
   }

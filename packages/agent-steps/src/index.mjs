@@ -1,7 +1,7 @@
 import path from "node:path";
 import { claudeAdapter } from "./claude.mjs";
 import { codexAdapter } from "./codex.mjs";
-import { configurationError, validateRunConfiguration } from "./contract.mjs";
+import { configurationError, isDirectProviderVariableName, validateRunConfiguration } from "./contract.mjs";
 
 export * from "./contract.mjs";
 export { claudeAdapter } from "./claude.mjs";
@@ -39,6 +39,9 @@ export function createExecutionAdapterRegistry(adapters) {
     const environment = [...declaredEnvironment];
     if (!environment.every((variable) => typeof variable === "string")) {
       throw new TypeError("Execution adapter environment names must be strings");
+    }
+    if (!environment.every(isDirectProviderVariableName)) {
+      throw new TypeError("Execution adapter environment must use uppercase OUTRIGHT_ names");
     }
     adapterEnvironments.set(adapter, environment);
   }

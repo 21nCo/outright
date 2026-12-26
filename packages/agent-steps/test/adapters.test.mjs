@@ -291,6 +291,21 @@ test("registration reads each adapter environment once for filtering and launch"
   );
 });
 
+test("registration requires canonical Outright environment names", () => {
+  for (const variable of ["Outright_Test_Setting", "TEST_SETTING"]) {
+    const direct = Object.freeze({
+      id: "fixture-direct",
+      buildLaunch: () => ({}),
+      environment: Object.freeze([variable]),
+    });
+    assert.throws(
+      () => createExecutionAdapterRegistry([codexAdapter, direct]),
+      { name: "TypeError", message: /uppercase OUTRIGHT_ names/ },
+      variable,
+    );
+  }
+});
+
 test("reads versions with their prerelease suffix in linear time", () => {
   for (const [text, version] of [
     ["codex-cli 0.162.1", "0.162.1"], ["2.1.296 (Claude Code)", "2.1.296"], ["v1.2.3+build", "1.2.3"],
