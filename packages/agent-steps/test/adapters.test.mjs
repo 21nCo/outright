@@ -219,6 +219,7 @@ test("the README example runs an executable that reads all its input and prints 
   });
   assert.equal(result.error, undefined);
   assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout, "x".repeat(300_000));
   assert.equal(readFileSync(path.join(root, "started"), "utf8"), "started\n");
 });
 
