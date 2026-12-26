@@ -93,17 +93,23 @@ export function isDefinedAdapter(value) {
   return definedAdapters.has(value);
 }
 
+// The only places where a specification holds a function.
+const SPECIFICATION_FUNCTIONS = Object.freeze({ parseVersion: true, detect: true, buildLaunch: true, normalize: true, accounts: Object.freeze({ parseIdentity: true }) });
+
 // Reads every field of a specification once, into data that cannot change.
-// What is checked below is then exactly what the adapter keeps.
-function frozenCopy(value) {
-  if (Array.isArray(value)) return Object.freeze(Array.from(value, frozenCopy));
+// What is checked below is then exactly what the adapter keeps. A function
+// could still change or answer differently, so it is refused anywhere else.
+function frozenCopy(value, functions, place = "specification") {
+  if (typeof value === "function" && functions !== true) throw contractError(`${place} must be data, not a function`);
   if (!value || typeof value !== "object") return value;
-  return Object.freeze(Object.fromEntries(Object.entries(value).map(([key, item]) => [key, frozenCopy(item)])));
+  const copy = (item, key) => frozenCopy(item, functions?.[key], `${place}.${key}`);
+  if (Array.isArray(value)) return Object.freeze(Array.from(value, copy));
+  return Object.freeze(Object.fromEntries(Object.entries(value).map(([key, item]) => [key, copy(item, key)])));
 }
 
 export function defineAdapter(input) {
   if (!input || typeof input !== "object") throw contractError("specification is required");
-  const spec = frozenCopy(input);
+  const spec = frozenCopy(input, SPECIFICATION_FUNCTIONS);
   if (spec.contractVersion !== ADAPTER_CONTRACT_VERSION) throw contractError(`${spec.id} targets contract ${spec.contractVersion}; this runtime supports ${ADAPTER_CONTRACT_VERSION}`);
   if (typeof spec.id !== "string" || !ID_PATTERN.test(spec.id)) throw contractError("id must be a short lowercase identifier");
   if (typeof spec.label !== "string" || !spec.label) throw contractError(`${spec.id} needs a label`);
@@ -148,8 +154,7 @@ export function defineAdapter(input) {
   const versions = spec.versions ?? {};
   if (!VERSION_PATTERN.test(versions.minimum ?? "") || !Number.isInteger(versions.belowMajor)
     || Number(versions.minimum.split(".")[0]) >= versions.belowMajor) throw contractError(`${spec.id} needs a supported version range`);
-  // Spread first, so a function used as the record is copied as data too.
-  const capabilities = frozenCopy({ ...spec.capabilities });
+  const capabilities = spec.capabilities ?? {};
   const modes = Object.keys(capabilities.permissionModes ?? {});
   if (!modes.length || modes.some((mode) => !APPROVAL_POLICIES.includes(mode))) throw contractError(`${spec.id} must map supported approval policies to native modes`);
   if (!Array.isArray(capabilities.reasoningEfforts) || capabilities.reasoningEfforts.some((effort) => !REASONING_EFFORTS.includes(effort))) throw contractError(`${spec.id} reasoning efforts are invalid`);
@@ -174,12 +179,7 @@ export function defineAdapter(input) {
     modelAliases: Object.freeze({ ...aliases }),
     // A harness never receives a direct-provider variable, whatever it declares.
     environment: spec.kind === "harness" ? Object.freeze([]) : spec.environment,
-    capabilities: Object.freeze({
-      ...capabilities,
-      readOnly: modes.includes("read-only"),
-      permissionModes: Object.freeze({ ...capabilities.permissionModes }),
-      unhonoredModels: Object.freeze({ ...unhonored }),
-    }),
+    capabilities: Object.freeze({ ...capabilities, readOnly: modes.includes("read-only"), unhonoredModels: Object.freeze({ ...unhonored }) }),
   });
   definedAdapters.add(adapter);
   return adapter;

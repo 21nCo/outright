@@ -381,17 +381,28 @@ test("a defined adapter keeps what was checked and cannot be changed", () => {
   };
   for (const adapter of [codexAdapter, claudeAdapter, harness, direct]) assertFrozen(adapter, adapter.id);
 
-  // A function is kept as it is, but policies read from one are still a copy.
-  const permissionModes = Object.assign(() => {}, { "read-only": "no-tools" });
-  const fromFunction = defineAdapter(directSpec({ capabilities: { ...directSpec().capabilities, permissionModes } }));
-  permissionModes["workspace-write"] = "write";
-  assert.deepEqual(fromFunction.capabilities.permissionModes, { "read-only": "no-tools" });
-  const capabilities = Object.assign(() => {}, directSpec().capabilities);
-  const fromRecord = defineAdapter(directSpec({ capabilities }));
-  capabilities.reasoningEfforts.push("high");
-  assert.deepEqual(fromRecord.capabilities.reasoningEfforts, ["medium"]);
-
   assert.throws(() => defineAdapter(directSpec({ id: ["fixture-direct"] })), /short lowercase identifier/);
+});
+
+test("a specification holds functions only where the contract asks for one", () => {
+  const asFunction = (record) => Object.assign(() => {}, record);
+  const { capabilities, versions, authority } = directSpec();
+  const accounts = { ...codexAdapter.accounts, isCredential: undefined, overridesLogin: undefined, isCredentialSwitch: undefined, isUnreported: undefined };
+  assert.equal(defineAdapter(harnessSpec({ accounts })).accounts.parseIdentity, accounts.parseIdentity);
+  for (const [place, spec] of [
+    ["capabilities", directSpec({ capabilities: asFunction(capabilities) })],
+    ["capabilities.permissionModes", directSpec({ capabilities: { ...capabilities, permissionModes: asFunction(capabilities.permissionModes) } })],
+    ["capabilities.unhonoredModels", directSpec({ capabilities: { ...capabilities, unhonoredModels: asFunction({}) } })],
+    ["capabilities.models.1", directSpec({ capabilities: { ...capabilities, models: ["fixture-1", () => {}] } })],
+    ["versions", directSpec({ versions: asFunction(versions) })],
+    ["authority", directSpec({ authority: asFunction(authority) })],
+    ["environment.1", directSpec({ environment: ["OUTRIGHT_TEST_SETTING", () => {}] })],
+    ["accounts", harnessSpec({ accounts: asFunction(accounts) })],
+    ["accounts.credentialVariables.0", harnessSpec({ accounts: { ...accounts, credentialVariables: [() => {}] } })],
+    ["sessionIdentity", harnessSpec({ sessionIdentity: asFunction({ nativeField: "id" }) })],
+    ["modelAliases", harnessSpec({ modelAliases: asFunction({}) })],
+    ["other", harnessSpec({ other: () => {} })],
+  ]) assert.throws(() => defineAdapter(spec), { name: "TypeError", message: `Invalid execution adapter: specification.${place} must be data, not a function` }, place);
 });
 
 test("reads versions with their prerelease suffix in linear time", () => {
