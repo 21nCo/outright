@@ -173,7 +173,12 @@ export function defineAdapter(input) {
     modelAliases: Object.freeze({ ...aliases }),
     // A harness never receives a direct-provider variable, whatever it declares.
     environment: spec.kind === "harness" ? Object.freeze([]) : spec.environment,
-    capabilities: Object.freeze({ ...capabilities, readOnly: modes.includes("read-only"), unhonoredModels: Object.freeze({ ...unhonored }) }),
+    capabilities: Object.freeze({
+      ...capabilities,
+      readOnly: modes.includes("read-only"),
+      permissionModes: Object.freeze({ ...capabilities.permissionModes }),
+      unhonoredModels: Object.freeze({ ...unhonored }),
+    }),
   });
   definedAdapters.add(adapter);
   return adapter;

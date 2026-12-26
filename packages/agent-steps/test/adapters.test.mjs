@@ -67,7 +67,8 @@ test("@outright/agent-steps is standalone and exports codex and claude harness a
 });
 
 test("builds codex and claude launches for fresh and resumed fixture runs", () => {
-  const worktreePath = "/tmp/fixture-worktree";
+  // Absolute on Windows too, where a path without a drive is not.
+  const worktreePath = path.resolve("/tmp/fixture-worktree");
 
   const codexFresh = buildExecutionLaunch({
     worktreePath,
@@ -375,6 +376,12 @@ test("a defined adapter keeps what was checked and cannot be changed", () => {
     for (const [key, item] of Object.entries(value)) assertFrozen(item, `${name}.${key}`);
   };
   for (const adapter of [codexAdapter, claudeAdapter, harness, direct]) assertFrozen(adapter, adapter.id);
+
+  // A function is kept as it is, but policies read from one are still a copy.
+  const permissionModes = Object.assign(() => {}, { "read-only": "no-tools" });
+  const fromFunction = defineAdapter(directSpec({ capabilities: { ...directSpec().capabilities, permissionModes } }));
+  permissionModes["workspace-write"] = "write";
+  assert.deepEqual(fromFunction.capabilities.permissionModes, { "read-only": "no-tools" });
 
   assert.throws(() => defineAdapter(directSpec({ id: ["fixture-direct"] })), /short lowercase identifier/);
 });
