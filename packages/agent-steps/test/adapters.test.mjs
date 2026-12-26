@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -173,10 +174,50 @@ test("POSIX launch paths preserve parent segments after symlinks and missing dir
   assert.equal(linked.args[linked.args.indexOf("-C") + 1], linked.cwd);
   assert.equal(realpathSync.native(linked.cwd), realpathSync.native(targetCheckout));
 
-  const missing = buildExecutionLaunch({ worktreePath: `${relativeRoot}/missing/../checkout`, run });
-  assert.ok(path.isAbsolute(missing.cwd));
-  assert.equal(missing.args[missing.args.indexOf("-C") + 1], missing.cwd);
-  assert.throws(() => realpathSync.native(missing.cwd), { code: "ENOENT" });
+  // Codex shortens -C by text, so the text itself must name the folder the
+  // file system reaches, for an absolute path and a resumed session too.
+  assert.equal(path.normalize(linked.cwd), realpathSync.native(targetCheckout));
+  const absolute = `${root}/linked/../checkout`;
+  for (const launch of [buildExecutionLaunch({ worktreePath: absolute, run }), buildExecutionLaunch({ worktreePath: absolute, run, sessionId: "fixture-session" }),
+    buildExecutionLaunch({ worktreePath: absolute, run: { ...run, provider: "claude" } })]) assert.equal(launch.cwd, realpathSync.native(targetCheckout));
+  // Without "..", a link stays as given.
+  assert.equal(buildExecutionLaunch({ worktreePath: path.join(root, "linked"), run }).cwd, path.join(root, "linked"));
+
+  // Shortened by text, both would start in the existing root/checkout.
+  for (const worktreePath of [`${relativeRoot}/missing/../checkout`, `${root}/missing/../checkout`]) {
+    assert.throws(() => buildExecutionLaunch({ worktreePath, run }), { code: "PROVIDER_CONFIGURATION_INVALID", statusCode: 400, message: /ENOENT/ });
+  }
+});
+
+test("Windows launch paths with a root but no drive get the current drive", { skip: process.platform !== "win32" }, () => {
+  const launchIn = (worktreePath) => buildExecutionLaunch({ worktreePath, run: { provider: "codex", ...fixtureRun } });
+  const drive = path.parse(process.cwd()).root;
+  for (const given of ["\\fixture-checkout", "/fixture-checkout"]) {
+    const { args, cwd } = launchIn(given);
+    assert.equal(cwd, `${drive}fixture-checkout`);
+    assert.equal(args[args.indexOf("-C") + 1], cwd);
+  }
+  for (const given of ["D:\\fixture-checkout\\", "D:/fixture-checkout", "\\\\server\\share\\fixture-checkout"]) assert.equal(launchIn(given).cwd, given);
+});
+
+// The fake codex reads standard input to its end first, as the real one does
+// when it is not a terminal. With an open pipe the example would never finish.
+test("the README example starts an executable that reads standard input to its end", { skip: process.platform === "win32" }, (t) => {
+  const root = mkdtempSync(path.join(tmpdir(), "agent-steps-readme-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const fake = path.join(root, "codex");
+  writeFileSync(fake, "#!/bin/sh\ncat > /dev/null\necho started > started\n");
+  chmodSync(fake, 0o755);
+  const packageRoot = fileURLToPath(new URL("../", import.meta.url));
+  const [, example] = readFileSync(path.join(packageRoot, "README.md"), "utf8").match(/```js\n([\s\S]*?)```/);
+  const inputs = `const [worktreePath, run, sessionId] = ${JSON.stringify([root, { provider: "codex", ...fixtureRun }, null])};\n`;
+  // Run from the package so the example's import resolves to it.
+  const result = spawnSync(process.execPath, ["--input-type=module", "-e", inputs + example], {
+    cwd: packageRoot, env: { ...process.env, PATH: `${root}${path.delimiter}${process.env.PATH}` }, timeout: 10_000, encoding: "utf8",
+  });
+  assert.equal(result.error, undefined);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(readFileSync(path.join(root, "started"), "utf8"), "started\n");
 });
 
 test("harness environments never carry Outright's direct-provider settings", () => {
@@ -260,50 +301,82 @@ test("filters harness account environments and composes custom registries with d
   );
   assert.throws(() => createExecutionAdapterRegistry([codexAdapter, codexAdapter]), /unique/);
   assert.throws(() => createExecutionAdapterRegistry("not-an-array"), TypeError);
-  // A declaration that could change after registration would escape the filter.
-  assert.throws(() => createExecutionAdapterRegistry([{ ...directFixture }]), /defineAdapter/);
-  assert.throws(() => createExecutionAdapterRegistry([Object.freeze({ ...directFixture, environment: ["OUTRIGHT_FIXTURE_KEY"] })]), /defineAdapter/);
 });
 
-test("registration reads each adapter environment once for filtering and launch", () => {
-  let reads = 0;
-  const direct = Object.freeze({
-    id: "fixture-direct",
-    buildLaunch: () => ({}),
-    get environment() {
-      reads += 1;
-      return reads === 1 ? Object.freeze(["OUTRIGHT_TEST_SETTING"]) : Object.freeze([]);
-    },
-  });
-  const registry = createExecutionAdapterRegistry([codexAdapter, direct]);
+const directSpec = (overrides = {}) => ({
+  id: "fixture-direct",
+  label: "Fixture Direct",
+  kind: "direct-provider",
+  contractVersion: ADAPTER_CONTRACT_VERSION,
+  modelProvider: "fixture",
+  authority: { source: "env", variable: "OUTRIGHT_TEST_SETTING" },
+  environment: ["OUTRIGHT_TEST_SETTING"],
+  versions: { minimum: "1.0.0", belowMajor: 2 },
+  capabilities: { permissionModes: { "read-only": "no-tools" }, models: ["fixture-1"], reasoningEfforts: ["medium"], structuredOutput: "jsonl" },
+  detect: () => ({ available: true, version: "1.0.0", reason: "" }),
+  buildLaunch: () => ({ executable: "node", args: [] }),
+  normalize: () => [],
+  ...overrides,
+});
+const harnessSpec = (overrides = {}) => directSpec({
+  id: "fixture-harness", kind: "harness", authority: { source: "harness-login" }, executable: "fixture", parseVersion: () => "1.0.0", detect: undefined, ...overrides,
+});
+
+test("a registry accepts only the objects defineAdapter returned", () => {
+  const direct = defineAdapter(directSpec());
+  const handBuilt = Object.freeze({ ...harnessSpec(), environment: Object.freeze(["OUTRIGHT_ANTHROPIC_API_KEY"]) });
+  const refused = [
+    handBuilt,
+    Object.freeze({ ...codexAdapter }),
+    { ...direct },
+    Object.freeze(Object.create(codexAdapter)),
+    new Proxy(codexAdapter, {}),
+    Object.freeze({ id: "fixture-direct", buildLaunch: () => ({}), get environment() { return Object.freeze(["OUTRIGHT_TEST_SETTING"]); } }),
+    ...[[123], ["Outright_Test_Setting"], ["TEST_SETTING"]].map((environment) => Object.freeze({ ...direct, environment: Object.freeze(environment) })),
+    null, undefined, "codex",
+  ];
+  for (const adapter of refused) assert.throws(() => createExecutionAdapterRegistry([claudeAdapter, adapter]), { name: "TypeError", message: /defineAdapter/ });
+  assert.deepEqual(createExecutionAdapterRegistry([codexAdapter, direct]).EXECUTION_ADAPTER_IDS, ["codex", "fixture-direct"]);
+});
+
+test("only a direct provider receives the variables it declares", () => {
+  const direct = defineAdapter(directSpec());
+  const harness = defineAdapter(harnessSpec({ environment: ["OUTRIGHT_ANTHROPIC_API_KEY", "OUTRIGHT_TEST_SETTING"] }));
+  assert.deepEqual(harness.environment, []);
+  const registry = createExecutionAdapterRegistry([harness, direct]);
   const inherited = { PATH: "/usr/bin", outright_test_setting: "test-inherited" };
-  const runtime = { OUTRIGHT_TEST_SETTING: "test-runtime" };
-
+  const runtime = { OUTRIGHT_TEST_SETTING: "test-runtime", OUTRIGHT_ANTHROPIC_API_KEY: "test-api-key", OUTRIGHT_OTHER: "test-other" };
   assert.deepEqual(registry.DIRECT_PROVIDER_VARIABLES, ["OUTRIGHT_TEST_SETTING"]);
-  assert.deepEqual(registry.buildExecutionEnvironment("codex", runtime, inherited), { PATH: "/usr/bin" });
+  assert.deepEqual(registry.buildExecutionEnvironment(harness.id, runtime, { ...inherited, OUTRIGHT_ANTHROPIC_API_KEY: "test-api-key" }), { PATH: "/usr/bin" });
   assert.deepEqual(registry.buildExecutionEnvironment(direct.id, runtime, inherited), { PATH: "/usr/bin", OUTRIGHT_TEST_SETTING: "test-runtime" });
-  assert.equal(reads, 1);
-
-  const invalid = Object.freeze({ id: direct.id, buildLaunch: direct.buildLaunch, environment: Object.freeze([123]) });
-  assert.throws(
-    () => createExecutionAdapterRegistry([invalid]),
-    /environment names must be strings/,
-  );
+  for (const variable of ["Outright_Test_Setting", "TEST_SETTING", 123]) {
+    assert.throws(() => defineAdapter(directSpec({ environment: ["OUTRIGHT_TEST_SETTING", variable] })), /launch environment/, String(variable));
+  }
 });
 
-test("registration requires canonical Outright environment names", () => {
-  for (const variable of ["Outright_Test_Setting", "TEST_SETTING"]) {
-    const direct = Object.freeze({
-      id: "fixture-direct",
-      buildLaunch: () => ({}),
-      environment: Object.freeze([variable]),
-    });
-    assert.throws(
-      () => createExecutionAdapterRegistry([codexAdapter, direct]),
-      { name: "TypeError", message: /uppercase OUTRIGHT_ names/ },
-      variable,
-    );
-  }
+test("a defined adapter keeps what was checked and cannot be changed", () => {
+  // Each getter answers differently after the first read.
+  const changing = (first, later) => { let reads = 0; return { enumerable: true, get: () => (reads++ ? later : first) }; };
+  const spec = Object.defineProperties(harnessSpec(), {
+    kind: changing("harness", "direct-provider"),
+    environment: changing([], ["OUTRIGHT_ANTHROPIC_API_KEY"]),
+  });
+  const harness = defineAdapter(spec);
+  assert.deepEqual([harness.kind, harness.environment], ["harness", []]);
+
+  const source = directSpec();
+  const direct = defineAdapter(source);
+  source.environment.push("OUTRIGHT_ANTHROPIC_API_KEY");
+  source.authority.variable = "OUTRIGHT_ANTHROPIC_API_KEY";
+  assert.deepEqual([direct.environment, direct.authority.variable], [["OUTRIGHT_TEST_SETTING"], "OUTRIGHT_TEST_SETTING"]);
+  const assertFrozen = (value, name) => {
+    if (!value || typeof value !== "object") return;
+    assert.ok(Object.isFrozen(value), name);
+    for (const [key, item] of Object.entries(value)) assertFrozen(item, `${name}.${key}`);
+  };
+  for (const adapter of [codexAdapter, claudeAdapter, harness, direct]) assertFrozen(adapter, adapter.id);
+
+  assert.throws(() => defineAdapter(directSpec({ id: ["fixture-direct"] })), /short lowercase identifier/);
 });
 
 test("reads versions with their prerelease suffix in linear time", () => {

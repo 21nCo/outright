@@ -1,7 +1,8 @@
+import { realpathSync } from "node:fs";
 import path from "node:path";
 import { claudeAdapter } from "./claude.mjs";
 import { codexAdapter } from "./codex.mjs";
-import { configurationError, isDirectProviderVariableName, validateRunConfiguration } from "./contract.mjs";
+import { configurationError, isDefinedAdapter, validateRunConfiguration } from "./contract.mjs";
 
 export * from "./contract.mjs";
 export { claudeAdapter } from "./claude.mjs";
@@ -21,29 +22,27 @@ export function withAccountHome(environment, { homeVariable, isCredential }, hom
   return scoped;
 }
 
+// The one directory a launch works in, for spawn's cwd and Codex's -C alike.
+// An absolute path is kept as given unless the two would read it differently.
+function launchDirectory(worktreePath) {
+  if (typeof worktreePath !== "string" || !worktreePath) return worktreePath;
+  if (process.platform === "win32") {
+    // A path with a root but no drive (\repo) still depends on the current drive.
+    return !path.isAbsolute(worktreePath) || /^[\\/](?![\\/])/.test(worktreePath) ? path.resolve(worktreePath) : worktreePath;
+  }
+  const directory = path.isAbsolute(worktreePath) ? worktreePath : `${process.cwd().replace(/\/$/, "")}/${worktreePath}`;
+  if (!directory.split("/").includes("..")) return directory;
+  // Codex shortens ".." by text, but the file system follows a link before it.
+  try { return realpathSync.native(directory); } catch (error) {
+    throw configurationError(`The worktree path cannot be resolved (${error.code})`, "PROVIDER_CONFIGURATION_INVALID", 400);
+  }
+}
+
 export function createExecutionAdapterRegistry(adapters) {
   if (!Array.isArray(adapters)) throw new TypeError("Execution adapters must be an array");
   const EXECUTION_ADAPTERS = Object.freeze([...adapters]);
-  const adapterEnvironments = new Map();
-  for (const adapter of EXECUTION_ADAPTERS) {
-    if (!adapter || typeof adapter !== "object" || typeof adapter.id !== "string" || !adapter.id
-      || typeof adapter.buildLaunch !== "function" || !Object.isFrozen(adapter)) {
-      throw new TypeError("Each execution adapter must be created with defineAdapter");
-    }
-    // Even a frozen adapter can declare its environment with a getter. Use the
-    // same snapshot when removing and restoring direct-provider variables.
-    const declaredEnvironment = adapter.environment;
-    if (!Array.isArray(declaredEnvironment) || !Object.isFrozen(declaredEnvironment)) {
-      throw new TypeError("The execution adapter environment must be a frozen array from defineAdapter");
-    }
-    const environment = [...declaredEnvironment];
-    if (!environment.every((variable) => typeof variable === "string")) {
-      throw new TypeError("Execution adapter environment names must be strings");
-    }
-    if (!environment.every(isDirectProviderVariableName)) {
-      throw new TypeError("Execution adapter environment must use uppercase OUTRIGHT_ names");
-    }
-    adapterEnvironments.set(adapter, environment);
+  if (!EXECUTION_ADAPTERS.every(isDefinedAdapter)) {
+    throw new TypeError("Each execution adapter must be the object defineAdapter returned, not a copy or a hand-built one");
   }
   const EXECUTION_ADAPTER_IDS = Object.freeze(EXECUTION_ADAPTERS.map((adapter) => adapter.id));
   if (new Set(EXECUTION_ADAPTER_IDS).size !== EXECUTION_ADAPTER_IDS.length) {
@@ -71,16 +70,9 @@ export function createExecutionAdapterRegistry(adapters) {
 
   // Only a fresh Codex argv names the worktree. Every other launch works in the
   // directory it is spawned in, so the result carries it as `cwd` for spawn.
-  // Make relative paths absolute so Codex's -C names the same directory as
-  // cwd. On POSIX the filesystem must resolve parent segments and symlinks.
   function buildExecutionLaunch({ conversation, worktreePath = conversation?.worktreePath, run, sessionId } = {}) {
     const adapter = validateExecutionConfiguration({ ...run, sessionId });
-    let directory = worktreePath;
-    if (typeof worktreePath === "string" && worktreePath && !path.isAbsolute(worktreePath)) {
-      directory = process.platform === "win32"
-        ? path.resolve(worktreePath)
-        : `${process.cwd().replace(/\/$/, "")}/${worktreePath}`;
-    }
+    const directory = launchDirectory(worktreePath);
     const launch = adapter.buildLaunch({ worktreePath: directory, run, sessionId: sessionId || null });
     return directory ? { ...launch, cwd: directory } : launch;
   }
@@ -88,7 +80,7 @@ export function createExecutionAdapterRegistry(adapters) {
   // Direct-provider variables are removed from every spawn and handed only to
   // the adapter that declares them. A harness keeps its CLI's own authority,
   // including any credentials the user configured for that CLI.
-  const DIRECT_PROVIDER_VARIABLES = Object.freeze([...adapterEnvironments.values()].flat());
+  const DIRECT_PROVIDER_VARIABLES = Object.freeze(EXECUTION_ADAPTERS.flatMap((adapter) => adapter.environment));
   const directProviderVariables = new Set([...OUTRIGHT_DIRECT_PROVIDER_VARIABLES, ...DIRECT_PROVIDER_VARIABLES]);
 
   // The base environment for any subprocess that is not a direct-provider run.
@@ -102,7 +94,7 @@ export function createExecutionAdapterRegistry(adapters) {
   function buildExecutionEnvironment(id, runtimeEnvironment = process.env, inherited = runtimeEnvironment, account = null) {
     const adapter = requireExecutionAdapter(id);
     const environment = withoutDirectProviderCredentials(inherited);
-    for (const variable of adapterEnvironments.get(adapter)) if (runtimeEnvironment[variable]) environment[variable] = runtimeEnvironment[variable];
+    for (const variable of adapter.environment) if (runtimeEnvironment[variable]) environment[variable] = runtimeEnvironment[variable];
     if (account?.homePath) {
       if (!adapter.accounts) throw configurationError(`${adapter.label} has no selectable accounts`, "PROVIDER_ACCOUNT_UNSUPPORTED");
       return withAccountHome(environment, adapter.accounts, account.homePath);

@@ -37,7 +37,7 @@ function contractError(message) {
   return new TypeError(`Invalid execution adapter: ${message}`);
 }
 
-export function isDirectProviderVariableName(name) {
+function isDirectProviderVariableName(name) {
   return typeof name === "string" && DIRECT_VARIABLE_PATTERN.test(name);
 }
 
@@ -85,10 +85,27 @@ function credentialRules(accounts) {
     isUnreported: (name) => overridesLogin(name) && unreported(name) });
 }
 
-export function defineAdapter(spec) {
-  if (!spec || typeof spec !== "object") throw contractError("specification is required");
+// Every adapter defineAdapter returned. A registry accepts nothing else, so an
+// object that skipped these checks can never declare a kind or an environment.
+const definedAdapters = new WeakSet();
+
+export function isDefinedAdapter(value) {
+  return definedAdapters.has(value);
+}
+
+// Reads every field of a specification once, into data that cannot change.
+// What is checked below is then exactly what the adapter keeps.
+function frozenCopy(value) {
+  if (Array.isArray(value)) return Object.freeze(Array.from(value, frozenCopy));
+  if (!value || typeof value !== "object") return value;
+  return Object.freeze(Object.fromEntries(Object.entries(value).map(([key, item]) => [key, frozenCopy(item)])));
+}
+
+export function defineAdapter(input) {
+  if (!input || typeof input !== "object") throw contractError("specification is required");
+  const spec = frozenCopy(input);
   if (spec.contractVersion !== ADAPTER_CONTRACT_VERSION) throw contractError(`${spec.id} targets contract ${spec.contractVersion}; this runtime supports ${ADAPTER_CONTRACT_VERSION}`);
-  if (!ID_PATTERN.test(spec.id ?? "")) throw contractError("id must be a short lowercase identifier");
+  if (typeof spec.id !== "string" || !ID_PATTERN.test(spec.id)) throw contractError("id must be a short lowercase identifier");
   if (typeof spec.label !== "string" || !spec.label) throw contractError(`${spec.id} needs a label`);
   if (!["harness", "direct-provider"].includes(spec.kind)) throw contractError(`${spec.id} kind must be harness or direct-provider`);
   if (typeof spec.modelProvider !== "string" || !spec.modelProvider) throw contractError(`${spec.id} must name its model provider`);
@@ -150,20 +167,16 @@ export function defineAdapter(spec) {
   if (capabilities.structuredOutput !== "jsonl") throw contractError(`${spec.id} must stream JSON lines`);
   if (capabilities.resume && !spec.sessionIdentity?.nativeField) throw contractError(`${spec.id} resumes sessions but names no native session field`);
   for (const method of ["buildLaunch", "normalize"]) if (typeof spec[method] !== "function") throw contractError(`${spec.id} must implement ${method}`);
-  return Object.freeze({
+  const adapter = Object.freeze({
     ...spec,
     accounts: spec.accounts ? credentialRules(spec.accounts) : null,
-    modelAliases: Object.freeze(Object.fromEntries(Object.entries(aliases).map(([alias, ids]) => [alias, Object.freeze([...ids])]))),
-    environment: Object.freeze([...(spec.kind === "harness" ? [] : spec.environment)]),
-    capabilities: Object.freeze({
-      ...capabilities,
-      readOnly: modes.includes("read-only"),
-      permissionModes: Object.freeze({ ...capabilities.permissionModes }),
-      models: Object.freeze([...capabilities.models]),
-      unhonoredModels: Object.freeze(Object.fromEntries(Object.entries(unhonored).map(([mode, models]) => [mode, Object.freeze([...models])]))),
-      reasoningEfforts: Object.freeze([...capabilities.reasoningEfforts]),
-    }),
+    modelAliases: Object.freeze({ ...aliases }),
+    // A harness never receives a direct-provider variable, whatever it declares.
+    environment: spec.kind === "harness" ? Object.freeze([]) : spec.environment,
+    capabilities: Object.freeze({ ...capabilities, readOnly: modes.includes("read-only"), unhonoredModels: Object.freeze({ ...unhonored }) }),
   });
+  definedAdapters.add(adapter);
+  return adapter;
 }
 
 // Serializable description for the API and UI. Credential references are

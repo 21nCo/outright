@@ -7,11 +7,17 @@ import { spawn } from "node:child_process";
 import { buildExecutionEnvironment, buildExecutionLaunch } from "@outright/agent-steps";
 
 const { executable, args, cwd } = buildExecutionLaunch({ worktreePath, run, sessionId });
-spawn(executable, args, { cwd, env: buildExecutionEnvironment(run.provider) });
+const child = spawn(executable, args, {
+  cwd,
+  env: buildExecutionEnvironment(run.provider),
+  stdio: ["ignore", "pipe", "pipe"],
+});
 ```
 
-Pass `cwd` to `spawn`. The launch uses `worktreePath` or `conversation.worktreePath` and makes relative paths absolute against your process's directory. A fresh Codex launch requires a worktree path and also passes it as `-C`. Without a worktree path, Claude and resumed Codex inherit your process's working directory.
+Close standard input as shown: Codex reads a standard input that is not a terminal to its end before it starts, so an open pipe makes it wait forever.
+
+Pass `cwd` to `spawn`. The launch uses `worktreePath` or `conversation.worktreePath` and makes relative paths absolute against your process's directory. On macOS and Linux it resolves a path that contains `..` through the file system, links included, and throws when the folder does not exist. A fresh Codex launch requires a worktree path and also passes it as `-C`. Without a worktree path, Claude and resumed Codex inherit your process's working directory.
 
 On Windows, use an executable that `spawn` can start directly without a shell, such as a native `codex.exe` on `PATH` or its absolute path in place of `executable`. A `.cmd` shim requires a shell.
 
-Create every adapter you register with `defineAdapter`. `createExecutionAdapterRegistry` takes one copy of each adapter's declared environment at registration and uses it to filter and build launch environments.
+Create every adapter you register with `defineAdapter`. `createExecutionAdapterRegistry` accepts only the objects that function returned, not copies or hand-built ones, and they cannot be changed afterwards. Only a `direct-provider` adapter receives the `OUTRIGHT_*` variables it declares; a harness never does.
