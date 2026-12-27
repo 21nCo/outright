@@ -1,3 +1,5 @@
+<img src="https://cdn.21n.org/outright/social/v1/github/banner.png" alt="Outright: Agentic IDE. Code outright!" width="100%">
+
 # Outright
 
 Outright is a local-first workspace for running coding agents across Git projects and worktrees. Projects and worktrees are discovered automatically, spaces (groups of projects) live in SQLite, and agent conversations appear as tabs for the selected worktree.
